@@ -1,0 +1,174 @@
+.auth-layout {
+  min-height: 100svh;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  background:
+    radial-gradient(ellipse at 50% 0%, #3b3025 0%, transparent 65%) top / 100% 34rem no-repeat,
+    #0a0a0a;
+}
+
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  width: min(100%, 72rem);
+  padding: 1.25rem clamp(1rem, 4vw, 3rem);
+  margin-inline: auto;
+  backdrop-filter: blur(12px);
+}
+
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: .65rem;
+  font-family: Onest, system-ui, sans-serif;
+  font-size: 1.15rem;
+  font-weight: 650;
+  letter-spacing: -.04em;
+  text-decoration: none;
+}
+
+.brand-mark {
+  display: grid;
+  place-items: center;
+  width: 1.9rem;
+  aspect-ratio: 1;
+  border: 1px solid #f5dfbc;
+  border-radius: 0 .55rem 0 .55rem;
+  color: #f5dfbc;
+}
+
+.auth-content {
+  display: grid;
+  align-items: start;
+  justify-items: center;
+  min-width: 0;
+  padding: clamp(1rem, 8vh, 5rem) 1rem 3rem;
+}
+
+.account-card {
+  width: min(100%, 26rem);
+  max-width: 100%;
+  border: 1px solid #403a32;
+  border-radius: .9rem;
+  box-shadow: none;
+}
+
+.account-card {
+  padding: clamp(1rem, 5vw, 2rem);
+  background: #141311;
+  overflow-wrap: anywhere;
+}
+
+.account-card h1 {
+  margin: 0;
+  font-size: clamp(1.45rem, 4vw, 1.8rem);
+  line-height: 1.25;
+  letter-spacing: -.035em;
+}
+
+.account-card p {
+  margin: .7rem 0 0;
+  color: #b1aaa1;
+}
+
+.account-card .auth-error {
+  color: #fca5a5;
+}
+
+.account-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+
+.action-button {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  min-height: 2.75rem;
+  padding: .5rem .9rem;
+  border: 0;
+  border-radius: 0 .55rem 0 .55rem;
+  color: #151412;
+  background: #f5f3ef;
+  font-weight: 650;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.account-card > .action-button {
+  margin-top: 1.5rem;
+}
+
+.action-button:hover {
+  background: #e7e1d8;
+}
+
+.action-button:disabled {
+  opacity: .65;
+  cursor: wait;
+}
+
+.auth-form {
+  display: grid;
+  gap: .5rem;
+  margin: 1.5rem 0;
+}
+
+.auth-form label {
+  font-weight: 600;
+}
+
+.auth-form input {
+  width: 100%;
+  min-width: 0;
+  padding: .65rem .75rem;
+  border: 1px solid #625849;
+  border-radius: .5rem;
+  color: inherit;
+  background: #1c1a17;
+  font: inherit;
+}
+
+.auth-form input + label {
+  margin-top: .5rem;
+}
+
+.password-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: .5rem;
+}
+
+.password-field input::-ms-reveal {
+  display: none;
+}
+
+.password-toggle {
+  min-width: 4.5rem;
+  padding: .55rem .75rem;
+  border: 1px solid #625849;
+  border-radius: .5rem;
+  color: #f5dfbc;
+  background: #1c1a17;
+  cursor: pointer;
+}
+
+.password-toggle:hover {
+  background: #28231d;
+}
+
+.auth-form small {
+  color: #b1aaa1;
+}
+
+.auth-form .action-button {
+  justify-content: center;
+  margin-top: .75rem;
+}

@@ -1,10 +1,48 @@
 # cloudVault
 
-This is the starting point for the cloudVault project. The project scope and technology stack are open.
+CloudVault is a private file storage project. See the [Phase 1 requirements](docs/REQUIREMENTS.md) and [technology stack](docs/TECH_STACK.md).
 
 ## Getting started
 
-Open the `cloudVault` folder as your workspace. The project is at the scaffolding stage and has no build, run, or test commands yet.
+React serves the authentication pages. Express handles email and password authentication and signs session JWTs. The browser sends the JWT in an HTTP-only cookie. Mongoose connects the API to MongoDB, which stores the token hash so logout can revoke the session.
+
+Use Node.js 22.12 or later and a running MongoDB instance. Copy `backend/.env.example` to `backend/.env`. Run `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"` twice to generate separate values for `JWT_SECRET` and `PASSWORD_PEPPER`. Set them in `backend/.env` and retain the password pepper across restarts and deployments because it is required to verify bcrypt passwords. For MongoDB Atlas, set `MONGODB_URI` and `MONGODB_DATABASE` in the same file. Restart Express after changing these settings. Start the API from the repository root.
+
+```sh
+cd backend
+npm install
+npm run dev
+```
+
+In a second terminal, start the frontend from the repository root.
+
+```sh
+cd frontend
+npm install
+npm run dev
+```
+
+Open `http://localhost:5173`. Register with a name, email, and password at `/register`. Log in at `/login` and confirm logout at `/logout`. The account page at `/` requires a valid session. Email ownership verification remains a Phase 1 requirement before enabling file notifications.
+
+Run `npm run lint` and `npm run build` from `frontend`. For production, set `NODE_ENV=production` and `APP_ORIGIN` to your public HTTPS origin. Route `/api` to Express and serve `index.html` for direct visits to frontend routes. If Express is behind a reverse proxy, set `TRUST_PROXY` to the trusted proxy address or subnet so the API can rate-limit by client IP.
+
+## Auth tests
+
+Start a local MongoDB instance on `127.0.0.1:27017`. From `backend`, run all cases in order or select a case by its number.
+
+```sh
+npm test
+npm test -- -t "^01 "
+```
+
+Vitest and Supertest exercise the Express app using a uniquely named local test database. The runner removes that database when it finishes. It uses a fixed local MongoDB address and supplies its own configuration.
+
+Check the browser flow with the app running against a test database.
+
+1. Open `/register`. Check that Name, Email address, and Password are required.
+2. On `/register` and `/login`, type a password and select **Show**, then **Hide**. The value should stay the same and neither click should submit the form.
+3. Register a test account and check that the browser opens `/login`. Log in and check that the account page displays the email.
+4. Open `/logout` and confirm. The browser should return to `/login`, and revisiting `/` should send you back to login.
 
 ## Working with coding agents
 

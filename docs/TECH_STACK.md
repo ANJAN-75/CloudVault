@@ -1,16 +1,50 @@
-# CloudVault Technology Stack
+# VaultFlow Technology Stack
 
-| Technology | Responsibility |
+This is the approved stack for implementation work. See the [requirements](REQUIREMENTS.md) for Phase 1 behavior and the [architecture](ARCHITECTURE.md) for target structure, current differences, and pending decisions.
+
+## Backend
+
+| Technology | Purpose |
 | --- | --- |
-| React | Runs the frontend. It lets users sign in, select a file, upload it, and view upload status. |
-| Node.js | Runs the backend REST API and its TypeScript application code after compilation. |
-| Express + TypeScript | Provides the main REST API on Node.js. Express handles routes and middleware. TypeScript defines API contracts and types for application logic. The API verifies authentication, authorizes access to file records, and issues short-lived S3 upload permissions. |
-| Clerk | Manages user sign-in and sessions. The API verifies Clerk session tokens and uses the Clerk user ID to associate authenticated users with their application records. |
-| PostgreSQL + Prisma | PostgreSQL stores application user records and file metadata, including Clerk user IDs, file ownership, S3 object keys, and upload status. Prisma provides typed queries and manages database migrations. |
-| AWS S3 | Stores file contents in a private bucket. Clients upload directly using short-lived permissions issued by the API. Object creation events start asynchronous processing. |
-| AWS IAM Roles | Give the API and each Lambda function the service permissions needed for its work. Scope permissions to the required actions and resources, such as the upload bucket, SNS topic, and SES sender identity. |
-| AWS Lambda | Processes S3 object creation events and runs background workloads. An event-processing function publishes upload events to SNS, and a separate notification function handles the email workflow. |
-| AWS SNS | Distributes upload events to subscribers. Fan-out lets the notification function and future consumers process the same event independently. |
-| AWS SES | Delivers personalized confirmation emails. The notification function resolves the uploader from file ownership metadata and looks up the corresponding email address. |
-| AWS CloudWatch | Collects service logs and metrics. Use alarms to surface API errors, Lambda failures, and notification delivery problems. |
-| Docker | Packages the Express API and its runtime dependencies into a backend container image for consistent execution across environments. |
+| JavaScript on Node.js | Backend language and runtime. Use ES modules. |
+| Express.js | HTTP API and middleware. |
+| MongoDB | Stores users, sessions, rate-limit counters, and planned file and operation records. |
+| Mongoose | Defines models and manages MongoDB access. |
+| bcrypt | Hashes new passwords. Existing scrypt hashes remain valid for login. |
+| JWT | Authenticates browser sessions. The existing `jsonwebtoken` library signs and verifies JWTs. |
+| Zod | Validates untrusted input and environment configuration. |
+| Vitest | Runs backend unit and integration tests. |
+| Supertest | Exercises Express HTTP endpoints in tests. |
+
+## Frontend
+
+| Technology | Purpose |
+| --- | --- |
+| JavaScript and React | Build the UI with ES modules, JSX, and function components. |
+| Vite | Runs the frontend development server and builds the app. |
+| Tailwind CSS | Provides styling utilities. |
+| shadcn/ui | Provides reusable UI primitives. |
+| React Router | Handles client-side routing. |
+| TanStack Query | Manages server state. |
+| React Hook Form | Manages form state and submission. |
+| Zod | Validates form input. |
+| Vitest | Runs frontend tests. |
+| React Testing Library | Tests component behavior and user interactions. |
+
+## Cloud and infrastructure
+
+| Technology | Purpose |
+| --- | --- |
+| Amazon S3 | Stores private files with public access blocked. |
+| AWS IAM | Grants least-privilege permissions to the API and Lambda. |
+| AWS Lambda | Handles asynchronous file events. |
+| Amazon SNS | Distributes events. Direct SNS email delivery remains the approved Phase 1 requirement. |
+| Amazon SES | Approved capability for email delivery. Using SES for Phase 1 file notifications requires a decision on the existing SNS requirement. |
+| Amazon CloudWatch | Collects logs and metrics and raises alarms. |
+| Docker | Packages the backend for consistent execution. |
+| GitHub | Hosts the version-controlled repository. |
+| GitHub Actions | Provides CI/CD for approved workflows. |
+
+## Adoption
+
+The backend auth module uses ES modules, bcrypt, Zod, Vitest, and Supertest. The current frontend uses React and Vite with CSS, manual route selection, local form state, and a feature-local fetch wrapper. Adopt the remaining approved technologies when a task requires them and the implementation plan has been approved.
