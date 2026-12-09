@@ -4,5 +4,10 @@ export function createFileController(fileService) {
     res.status(201).json(upload)
   }
 
-  return { requestUpload }
+  async function completeUpload(req, res) {
+    const file = await fileService.completeUpload(req.user.id, req.params.id)
+    res.status(200).json(file)
+  }
+
+  return { requestUpload, completeUpload }
 }

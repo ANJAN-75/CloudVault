@@ -43,3 +43,14 @@ export function validateUploadMetadata(req, _res, next) {
   req.body = result.data
   next()
 }
+
+export function validateUploadConfirmation(req, _res, next) {
+  const params = completeUploadParamsSchema.safeParse(req.params)
+  if (!params.success) throw new HttpError(400, 'Enter a valid file ID.')
+  if (!completeUploadBodySchema.safeParse(req.body).success) {
+    throw new HttpError(400, 'Upload confirmation does not accept request fields.')
+  }
+
+  req.params = params.data
+  next()
+}

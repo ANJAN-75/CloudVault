@@ -3,25 +3,24 @@ import { requireAppOrigin, requireSession } from '../../middlewares/auth.middlew
 import { HttpError } from '../../utils/http-error.js'
 import { createFileController } from './file.controller.js'
 import { createFileService } from './file.service.js'
-import { validateUploadMetadata } from './file.validation.js'
+import { validateUploadConfirmation, validateUploadMetadata } from './file.validation.js'
 
-const uploadWindowMs = 15 * 60 * 1000
-const maximumUploadRequests = 10
+const requestWindowMs = 15 * 60 * 1000
 
-function limitUploadRequests(attempts) {
+function limitFileRequests(attempts, { counter, maximum, errorMessage }) {
   return async (req, res, next) => {
     const now = Date.now()
-    const windowEnd = (Math.floor(now / uploadWindowMs) + 1) * uploadWindowMs
+    const windowEnd = (Math.floor(now / requestWindowMs) + 1) * requestWindowMs
     const expiresAt = new Date(windowEnd)
-    const id = 'file-upload:' + req.user.id + ':' + windowEnd
+    const id = counter + ':' + req.user.id + ':' + windowEnd
     const attempt = await attempts.findOneAndUpdate(
       { _id: id },
       { $inc: { count: 1 }, $setOnInsert: { expiresAt } },
       { upsert: true, returnDocument: 'after' },
     )
-    if (attempt.count > maximumUploadRequests) {
+    if (attempt.count > maximum) {
       res.set('Retry-After', String(Math.max(1, Math.ceil((windowEnd - Date.now()) / 1000))))
-      throw new HttpError(429, 'Too many upload requests. Try again later.')
+      throw new HttpError(429, errorMessage)
     }
     next()
   }
@@ -30,6 +29,18 @@ function limitUploadRequests(attempts) {
 export function createFileRouter(config, { files, attempts }, { authService, s3, parseJson }) {
   const router = Router()
   const controller = createFileController(createFileService({ files, s3 }))
+  const sameOrigin = requireAppOrigin(config.origin)
+  const signedIn = requireSession(authService)
+  const limitUpload = limitFileRequests(attempts, {
+    counter: 'file-upload',
+    maximum: 10,
+    errorMessage: 'Too many upload requests. Try again later.',
+  })
+  const limitConfirmation = limitFileRequests(attempts, {
+    counter: 'file-confirmation',
+    maximum: 30,
+    errorMessage: 'Too many upload confirmations. Try again later.',
+  })
 
   router.use((_req, res, next) => {
     res.set('Cache-Control', 'no-store')
@@ -37,13 +48,29 @@ export function createFileRouter(config, { files, attempts }, { authService, s3,
   })
   router.post(
     '/upload-url',
-    requireAppOrigin(config.origin),
-    requireSession(authService),
-    limitUploadRequests(attempts),
+    sameOrigin,
+    signedIn,
+    limitUpload,
     parseJson,
     validateUploadMetadata,
     controller.requestUpload,
   )
+  router.post(
+    '/:id/complete',
+    sameOrigin,
+    signedIn,
+    limitConfirmation,
+    parseJson,
+    validateUploadConfirmation,
+    controller.completeUpload,
+  )
+  router.use((error, _req, _res, next) => {
+    // Express decodes route parameters before the validation middleware runs.
+    if (error instanceof URIError && error.status === 400) {
+      return next(new HttpError(400, 'Enter a valid file ID.'))
+    }
+    next(error)
+  })
 
   return router
 }

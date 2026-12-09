@@ -43,7 +43,9 @@ Run `npm run lint` and `npm run build` from `frontend`. For production, set `NOD
 
 The backend S3 integration uses `AWS_S3_BUCKET=cloudvault-storage-dev-2026` for local development and requires `AWS_REGION` to match that bucket's actual region. Configure AWS credentials through the SDK's default provider chain. The optional environment credential placeholders in `backend/.env.example` can stay blank when using a role or another provider. Use temporary credentials in production and keep real credentials outside version control.
 
-Set the S3 region and bucket before starting the backend. The server mounts `POST /api/files/upload-url` on startup. A signed-in client can send `{ fileName, mimeType, size }` as same-origin JSON and receive `{ fileId, uploadUrl, expiresIn, headers }`. Send the original file directly to S3 with a PUT and the returned headers. Upload confirmation is a separate task. See the [file upload design](docs/features/file-upload/FILE_UPLOAD_DESIGN.md).
+Set the S3 region and bucket before starting the backend. A signed-in client can send `{ fileName, mimeType, size }` as same-origin JSON to `POST /api/files/upload-url` and receive `{ fileId, uploadUrl, expiresIn, headers }`. Send the original file directly to S3 with a PUT and the returned headers.
+
+Confirm the upload by sending a same-origin authenticated `POST /api/files/:id/complete` with an empty body. Use the returned `fileId` in the path. The API verifies the stored object's size and declared MIME metadata and returns `{ fileId, status: "uploaded" }`. If confirmation fails temporarily, retry it with the same file ID. See the [file upload design](docs/features/file-upload/FILE_UPLOAD_DESIGN.md) for expiry and error behavior.
 
 ### Manual S3 smoke test
 
@@ -69,7 +71,7 @@ npm test -- -t "^01 "
 
 Vitest and Supertest exercise the Express app using a uniquely named local test database. The runner removes that database when it finishes and supplies its own app configuration.
 
-The same command also runs file storage and upload initiation tests. These use isolated MongoDB databases, fake S3 responses, and offline signing with disposable test credentials.
+The same command also runs file storage and upload API tests. These use isolated MongoDB databases, fake S3 responses, and offline signing with disposable test credentials.
 
 Check the browser flow with the app running against a test database.
 

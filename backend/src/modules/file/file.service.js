@@ -3,6 +3,16 @@ import { HttpError } from '../../utils/http-error.js'
 
 const confirmationWindowMs = 24 * 60 * 60 * 1000
 
+function confirmationResult(file) {
+  if (!file) throw new HttpError(404, 'File not found.')
+  if (file.status === 'uploaded') return { fileId: String(file._id), status: 'uploaded' }
+  if (file.status === 'failed') throw new HttpError(422, 'This upload cannot be confirmed.')
+  if (file.confirmationDeadlineAt.getTime() <= Date.now()) {
+    throw new HttpError(410, 'The upload confirmation window has expired.')
+  }
+  return null
+}
+
 export function createFileService({ files, s3 }) {
   async function requestUpload(userId, { fileName, mimeType, size }) {
     // SigV4 timestamps use whole seconds. Store the same deadline the signer uses.
@@ -51,5 +61,47 @@ export function createFileService({ files, s3 }) {
     }
   }
 
-  return { requestUpload }
+  async function findOwnedFile(filter) {
+    try {
+      return await files.findOne(filter).read('primary').lean()
+    } catch {
+      throw new HttpError(503, 'Could not verify upload metadata. Try again later.')
+    }
+  }
+
+  async function completeUpload(userId, fileId) {
+    const filter = { _id: fileId, userId }
+    const file = await findOwnedFile(filter)
+    const result = confirmationResult(file)
+    if (result) return result
+
+    const object = await s3.headObject(file.objectKey)
+    if (object.status === 'missing') {
+      if (file.uploadExpiresAt.getTime() <= Date.now()) {
+        throw new HttpError(410, 'The upload URL has expired.')
+      }
+      throw new HttpError(409, 'The uploaded object was not found.')
+    }
+    if (object.status !== 'found') {
+      throw new HttpError(503, 'Could not verify the uploaded object. Try again later.')
+    }
+
+    const status = object.size === file.size && object.mimeType === file.mimeType ? 'uploaded' : 'failed'
+    let update
+    try {
+      update = await files.updateOne(
+        { ...filter, status: 'pending', confirmationDeadlineAt: { $gt: new Date() } },
+        { $set: { status } },
+      )
+    } catch {
+      throw new HttpError(503, 'Could not record upload confirmation. Try again later.')
+    }
+
+    const current = update.modifiedCount ? { ...file, status } : await findOwnedFile(filter)
+    const completed = confirmationResult(current)
+    if (completed) return completed
+    throw new HttpError(503, 'Could not record upload confirmation. Try again later.')
+  }
+
+  return { requestUpload, completeUpload }
 }
