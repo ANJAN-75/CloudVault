@@ -2,10 +2,10 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { HeadObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3'
 import { Types } from 'mongoose'
-import { test } from 'vitest'
+import { test, vi } from 'vitest'
 import { connectDatabase } from '../src/config/database.js'
 import { loadS3Config } from '../src/config/env.js'
-import { createS3Client } from '../src/integrations/aws/s3.client.js'
+import { getS3Client } from '../src/integrations/aws/s3.client.js'
 import { createS3Service } from '../src/integrations/aws/s3.service.js'
 
 const bucket = 'cloudvault-storage-dev-2026'
@@ -13,7 +13,7 @@ const region = 'us-east-1'
 const upload = { key: 'users/test-user/' + randomUUID(), size: 2048, mimeType: 'application/pdf' }
 const expectedSignedHeaders = ['content-length', 'content-type', 'if-none-match']
 
-test('validates S3 settings without requiring credential variables', async () => {
+test('validates S3 settings without requiring credential variables', () => {
   const config = loadS3Config({ AWS_REGION: ' ' + region, AWS_S3_BUCKET: bucket })
   assert.deepEqual(config, { region, bucket })
   assert.throws(() => loadS3Config({}), /AWS_REGION, AWS_S3_BUCKET/)
@@ -21,13 +21,22 @@ test('validates S3 settings without requiring credential variables', async () =>
     () => loadS3Config({ AWS_REGION: 'invalid-region', AWS_S3_BUCKET: 'invalid/bucket' }),
     { message: 'Invalid or missing backend environment settings: AWS_REGION, AWS_S3_BUCKET' },
   )
+})
 
-  const client = createS3Client(config)
+test('initializes the S3 client lazily and reuses it with the configured region', async () => {
+  vi.stubEnv('AWS_S3_BUCKET', bucket)
+  vi.stubEnv('AWS_REGION', '')
   try {
+    assert.throws(() => getS3Client(), /AWS_REGION/)
+    vi.stubEnv('AWS_REGION', region)
+
+    const client = getS3Client()
+    assert.ok(client instanceof S3Client)
+    assert.equal(getS3Client(), client)
     assert.equal(await client.config.region(), region)
     assert.equal(await client.config.requestChecksumCalculation(), 'WHEN_REQUIRED')
   } finally {
-    client.destroy()
+    vi.unstubAllEnvs()
   }
 })
 
