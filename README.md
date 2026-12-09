@@ -47,6 +47,25 @@ Set the S3 region and bucket before starting the backend. A signed-in client can
 
 Confirm the upload by sending a same-origin authenticated `POST /api/files/:id/complete` with an empty body. Use the returned `fileId` in the path. The API verifies the stored object's size and declared MIME metadata and returns `{ fileId, status: "uploaded" }`. If confirmation fails temporarily, retry it with the same file ID. See the [file upload design](docs/features/file-upload/FILE_UPLOAD_DESIGN.md) for expiry and error behavior.
 
+### Recover and reconcile uploads
+
+If the S3 PUT times out, returns a conflict, or its result is uncertain, try confirmation with the same file ID first. A `503` during confirmation also calls for retrying the same ID. If S3 confirms absence and the upload URL has expired, request a new upload URL and file ID. A metadata mismatch is terminal for that attempt.
+
+Operators can preview reconciliation for one file ID. Verify that the configured MongoDB database and S3 bucket belong to the same deployment. The preview reads the record and S3 metadata. It requires no delete permission.
+
+```sh
+cd backend
+node --env-file-if-exists=.env scripts/reconcile-upload.js FILE_ID
+```
+
+Only a pending or failed record at least one hour past both the upload URL expiry and confirmation deadline is eligible. After separate authorization to apply cleanup, pass the same file ID and the `reviewedObject` value from the preview to the command. Use a separately authorized identity with permission to delete the reviewed object or version.
+
+```sh
+node --env-file-if-exists=.env scripts/reconcile-upload.js FILE_ID --apply REVIEWED_OBJECT
+```
+
+Apply claims a pending record as failed, rechecks eligibility, and deletes only the reviewed version or current object with a matching ETag. It retains MongoDB metadata. Record the reported outcome and file ID for follow-up. For `unavailable`, resolve the access or network issue and retry the same command. For `changed` or `delete-marker`, review the current object or version history before any further deletion. Run a fresh preview later to check for objects that arrived after cleanup. [AWS conditional deletes](https://docs.aws.amazon.com/AmazonS3/latest/userguide/conditional-deletes.html) · [AWS object versions](https://docs.aws.amazon.com/AmazonS3/latest/userguide/DeletingObjectVersions.html)
+
 ### Manual S3 smoke test
 
 After explicit approval for a live write, run these commands from the repository root. Set `AWS_S3_BUCKET` to `cloudvault-storage-dev-2026` and `AWS_REGION` to that bucket's actual region through the backend environment configuration. Use an approved identity with `s3:PutObject` and `s3:GetObject` access limited to `smoke-tests/*`.
