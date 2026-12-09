@@ -1,13 +1,18 @@
 const transferTimeoutMs = 10 * 60 * 1000
 
+function uncertainTransfer(message) {
+  return Object.assign(new Error(message), { uncertain: true })
+}
+
 function transferError(status, response) {
   if ([400, 403].includes(status) && /<Code>(?:RequestExpired|ExpiredToken)<\/Code>|<Message>Request has expired\b/.test(response)) {
     return new Error('The upload permission expired. Cancel this attempt before requesting a new one.')
   }
   if (status === 409 || status === 412) {
-    return new Error('Storage reported a conflict. The file may already be present.')
+    return uncertainTransfer('Storage reported a conflict. The file may already be present.')
   }
   if (status === 403) return new Error('Storage rejected the upload permission. It may have expired.')
+  if (status === 0 || status >= 500) return uncertainTransfer('Storage did not confirm the transfer.')
   return new Error('Storage did not confirm the transfer.')
 }
 
@@ -46,8 +51,8 @@ export function uploadFileToS3(file, { uploadUrl, headers }, { signal, onProgres
       load: () => finish(request.status >= 200 && request.status < 300
         ? undefined
         : transferError(request.status, request.responseText)),
-      error: () => finish(new Error('The connection to storage was interrupted. The transfer could not be verified.')),
-      timeout: () => finish(new Error('The transfer timed out. The file may already be present in storage.')),
+      error: () => finish(uncertainTransfer('The connection to storage was interrupted. The transfer could not be verified.')),
+      timeout: () => finish(uncertainTransfer('The transfer timed out. The file may already be present in storage.')),
       abort: () => finish(signal?.reason ?? new DOMException('Upload cancelled.', 'AbortError')),
     }
 

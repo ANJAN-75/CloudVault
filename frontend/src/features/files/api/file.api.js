@@ -53,10 +53,14 @@ function fileActionPath(fileId, action) {
 }
 
 export async function completeUpload(fileId, { signal } = {}) {
-  return postFileRequest(fileActionPath(fileId, 'complete'), {
+  const completed = await postFileRequest(fileActionPath(fileId, 'complete'), {
     signal,
     schema: completionSchema,
   })
+  if (completed.fileId.toLowerCase() !== fileId.toLowerCase()) {
+    throw new ApiError('Unexpected response from the file service. Please try again.')
+  }
+  return completed
 }
 
 export async function cancelUpload(fileId, { signal } = {}) {

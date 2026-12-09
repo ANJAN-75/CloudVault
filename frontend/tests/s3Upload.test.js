@@ -83,22 +83,22 @@ test('reports expiration and object conflicts without returning S3 diagnostics',
   const requests = mockRequests(context)
   const expired = uploadFileToS3(file, permission)
   requests[0].respond(403, '<Error><Code>AccessDenied</Code><Message>Request has expired</Message></Error>')
-  await assert.rejects(expired, { message: 'The upload permission expired. Cancel this attempt before requesting a new one.' })
+  await assert.rejects(expired, (error) => !error.uncertain && error.message.startsWith('The upload permission expired.'))
 
   const conflict = uploadFileToS3(file, permission)
   requests[1].respond(412, '<Error>Unexpected upstream diagnostics</Error>')
-  await assert.rejects(conflict, { message: 'Storage reported a conflict. The file may already be present.' })
+  await assert.rejects(conflict, { message: 'Storage reported a conflict. The file may already be present.', uncertain: true })
 })
 
 test('reports network interruptions and timeouts as uncertain transfers', async (context) => {
   const requests = mockRequests(context)
   const interrupted = uploadFileToS3(file, permission)
   requests[0].dispatchEvent(new Event('error'))
-  await assert.rejects(interrupted, /transfer could not be verified/)
+  await assert.rejects(interrupted, { message: /transfer could not be verified/, uncertain: true })
 
   const timedOut = uploadFileToS3(file, permission)
   requests[1].dispatchEvent(new Event('timeout'))
-  await assert.rejects(timedOut, /transfer timed out/)
+  await assert.rejects(timedOut, { message: /transfer timed out/, uncertain: true })
 })
 
 test('aborts an active transfer and detaches its progress listener', async (context) => {

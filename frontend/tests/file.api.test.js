@@ -77,6 +77,14 @@ test('rejects invalid completion IDs before requesting a route', async (context)
   assert.equal(fetch.mock.callCount(), 0)
 })
 
+test('rejects an uploaded response for a different file', async (context) => {
+  mockFetch(context, json({ fileId: 'abcdef0123456789abcdef01', status: 'uploaded' }, 200))
+  await assert.rejects(completeUpload(fileId), {
+    name: 'ApiError',
+    message: 'Unexpected response from the file service. Please try again.',
+  })
+})
+
 test('cancels a known file with a bodyless POST and accepts both pending and completed cleanup', async (context) => {
   let calls = 0
   const fetch = context.mock.method(globalThis, 'fetch', async () => new Response(null, { status: calls++ === 0 ? 202 : 204 }))

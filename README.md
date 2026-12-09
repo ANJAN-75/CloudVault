@@ -39,7 +39,7 @@ Open `http://localhost:5173`. Register with a name, email, and password at `/reg
 
 Run `npm run lint` and `npm run build` from `frontend`. For production, set `NODE_ENV=production` and `APP_ORIGIN` to your public HTTPS origin. Route `/api` to Express and serve `index.html` for direct visits to frontend routes. If Express is behind a reverse proxy, set `TRUST_PROXY` to the trusted proxy address or subnet so the API can rate-limit by client IP.
 
-To transfer a file, sign in and choose **Upload a file** on the account page, or open `/files/upload`. Choose or drop a single PDF, JPG, PNG, or TXT file up to 25 MiB. **Upload file** sends the raw file directly to S3 and displays progress. After S3 accepts the transfer, the page shows that confirmation is pending. **Cancel upload** stops an active transfer and requests cleanup when the application has a file ID. Run `node --test` from `frontend` for the upload schema, application API, and mocked transfer tests.
+To upload a file, sign in and choose **Upload a file** on the account page, or open `/files/upload`. Choose or drop a single PDF, JPG, PNG, or TXT file up to 25 MiB. **Upload file** sends the raw file directly to S3 and displays progress. The page shows **Verifying upload** until the backend confirms the file. If verification fails temporarily, **Retry confirmation** checks the same file without transferring it again. **Cancel upload** stops an active transfer and requests cleanup when the application has a file ID. Run `node --test` from `frontend` for the upload schema, application API, and mocked transfer tests.
 
 ## File storage configuration
 

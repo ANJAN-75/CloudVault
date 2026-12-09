@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useEffect, useId } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Button } from '../../../components/ui/button'
@@ -26,7 +26,11 @@ export default function FileUpload() {
   const files = useWatch({ name: 'files', control })
   const file = isValid ? files[0] : undefined
   const error = errors.files?.message || errors.files?.[0]?.message
-  const { upload, locked, startUpload, cancel, clearStatus } = useFileUpload()
+  const { upload, locked, startUpload, retryConfirmation, cancel, clearStatus } = useFileUpload()
+
+  useEffect(() => {
+    if (upload.phase === 'success') reset()
+  }, [upload.phase, reset])
 
   function select(selection) {
     if (locked) return
@@ -64,13 +68,17 @@ export default function FileUpload() {
       <UploadProgress upload={upload} />
       <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
         {locked ? (
-          <Button variant="outline" onClick={cancel} disabled={upload.phase === 'cancelling'}>
-            {upload.phase === 'cancelFailed' ? 'Retry cancellation' : 'Cancel upload'}
+          <Button variant="outline" onClick={cancel} disabled={upload.cancelling || upload.phase === 'verifying'}>
+            {upload.cancelFailed ? 'Retry cancellation' : 'Cancel upload'}
           </Button>
         ) : (
           <Button variant="outline" onClick={clearSelection} disabled={!file}>Remove file</Button>
         )}
-        <Button type="submit" disabled={!file || locked}>Upload file</Button>
+        {upload.canRetry ? (
+          <Button onClick={retryConfirmation} disabled={upload.cancelling || Boolean(upload.retryAt)}>Retry confirmation</Button>
+        ) : (
+          <Button type="submit" disabled={!file || locked || upload.phase === 'success'}>Upload file</Button>
+        )}
       </div>
     </form>
   )
