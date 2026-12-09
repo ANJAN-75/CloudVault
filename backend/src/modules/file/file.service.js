@@ -58,12 +58,13 @@ export function createFileService({ connection, users, files, s3 }) {
         mimeType: file.mimeType,
         signingDate,
       })
-      if (Date.now() >= uploadExpiresAt.getTime()) throw new Error('Upload permission has expired.')
+      const expiresIn = Math.floor((uploadExpiresAt.getTime() - Date.now()) / 1000)
+      if (expiresIn <= 0) throw new Error('Upload permission has no usable time remaining.')
 
       return {
         fileId: String(file._id),
         uploadUrl: upload.uploadUrl,
-        expiresIn: upload.expiresIn,
+        expiresIn,
         headers: upload.headers,
       }
     } catch {

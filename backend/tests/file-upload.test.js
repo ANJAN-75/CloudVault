@@ -163,6 +163,7 @@ test('rejects invalid metadata and client-supplied ownership, keys, and status',
 
 test('stores a pending file before signing and returns a no-store upload permission', async () => {
   const session = await createSession()
+  vi.setSystemTime(Math.floor(Date.now() / 1000) * 1000)
   sign.mockImplementationOnce(async (client, command, options) => {
     const file = await stores.files.findOne({ objectKey: command.input.Key })
     assert.ok(file)
@@ -196,6 +197,37 @@ test('stores a pending file before signing and returns a no-store upload permiss
   assert.equal(second.status, 201)
   const nextFile = await stores.files.findById(second.body.fileId)
   assert.notEqual(nextFile.objectKey, stored.objectKey)
+})
+
+test('reports the remaining signed lifetime after URL generation is delayed', async () => {
+  const session = await createSession()
+  sign.mockImplementationOnce((client, command, options) => {
+    vi.setSystemTime(options.signingDate.getTime() + 120_500)
+    return fakePresign(client, command, options)
+  })
+
+  const response = await upload(session)
+  assert.equal(response.status, 201)
+  assert.equal(response.body.expiresIn, 179)
+  assert.equal(new URL(response.body.uploadUrl).searchParams.get('X-Amz-Expires'), '300')
+  const file = await stores.files.findById(response.body.fileId).lean()
+  assert.equal(file.uploadExpiresAt.getTime() - Date.now(), 179_500)
+})
+
+test('withholds an upload URL that expires during signing and releases its reservation', async () => {
+  const session = await createSession()
+  sign.mockImplementationOnce((client, command, options) => {
+    vi.setSystemTime(options.signingDate.getTime() + 300_000)
+    return fakePresign(client, command, options)
+  })
+
+  const response = await upload(session)
+  assert.equal(response.status, 503)
+  assert.deepEqual(response.body, { error: 'Could not sign the S3 upload.' })
+  const file = await stores.files.findOne({ userId: session.userId }).lean()
+  assert.equal(file.status, 'failed')
+  assert.equal(file.quotaState, 'released')
+  assert.equal((await storage(session.userId)).reservedStorage, 0)
 })
 
 test('returns a safe error and skips signing when the pending insert fails', async () => {

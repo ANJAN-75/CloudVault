@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import { createHash, randomBytes, randomUUID, scryptSync } from 'node:crypto'
 import jwt from 'jsonwebtoken'
+import mongoose from 'mongoose'
 import supertest from 'supertest'
-import { afterAll, beforeAll, test } from 'vitest'
+import { afterAll, beforeAll, test, vi } from 'vitest'
 import { createApp } from '../src/app.js'
 import { connectDatabase } from '../src/config/database.js'
 import { loadConfig } from '../src/config/env.js'
@@ -28,13 +29,22 @@ const sessionDuration = 7 * 24 * 60 * 60 * 1000
 let database
 let connection
 let api
+let sessionStore
 
 beforeAll(async () => {
   const config = loadConfig(environment)
-  const stores = await connectDatabase(config)
-  connection = stores.connection
-  database = connection.db
-  api = supertest(createApp(config, stores))
+  const openConnection = mongoose.createConnection.bind(mongoose)
+  const monitor = vi.spyOn(mongoose, 'createConnection').mockImplementationOnce((uri, options) =>
+    openConnection(uri, { ...options, monitorCommands: true }))
+  try {
+    const stores = await connectDatabase(config)
+    connection = stores.connection
+    database = connection.db
+    sessionStore = stores.sessions
+    api = supertest(createApp(config, stores))
+  } finally {
+    monitor.mockRestore()
+  }
 }, 15000)
 
 afterAll(async () => {
@@ -89,6 +99,26 @@ function sessionHash(cookie) {
 
 function cookieToken(cookie) {
   return cookie.slice(cookie.indexOf('=') + 1)
+}
+
+async function captureSessionWrites(run) {
+  const client = connection.getClient()
+  const writes = []
+  const capture = ({ commandName, command }) => {
+    const sessionWrite = ['delete', 'insert'].includes(commandName) && command[commandName] === 'auth_sessions'
+    if (!sessionWrite && commandName !== 'commitTransaction') return
+    writes.push({
+      name: commandName,
+      writeConcern: command.writeConcern?.w,
+      transaction: command.autocommit === false ? command.txnNumber?.toString() : null,
+    })
+  }
+  client.on('commandStarted', capture)
+  try {
+    return { response: await run(), writes }
+  } finally {
+    client.off('commandStarted', capture)
+  }
 }
 
 test('01 registers a normalized user with a bcrypt password hash, timestamp, and default role', async () => {
@@ -183,8 +213,9 @@ test('06 logs out by clearing the cookie and revoking the saved session', async 
   const ip = '192.0.2.6'
   const loggedIn = await login(await register(ip), ip)
   const cookie = loggedIn.headers.get('set-cookie').split(';')[0]
-  const logout = await request('logout', { body: {}, cookie, ip })
+  const { response: logout, writes } = await captureSessionWrites(() => request('logout', { body: {}, cookie, ip }))
   assert.equal(logout.status, 204)
+  assert.deepEqual(writes, [{ name: 'delete', writeConcern: 'majority', transaction: null }])
   assert.match(logout.headers.get('set-cookie'), /^__Host-cloudvault_session=;/)
   assert.equal(await database.collection('auth_sessions').findOne({ _id: sessionHash(cookie) }), null)
   assert.equal((await request('session', { ip, cookie })).status, 401)
@@ -315,4 +346,41 @@ test('14 keeps the current session when credentials are wrong or the replacement
   } finally {
     await database.command({ collMod: 'auth_sessions', validator: {} })
   }
+})
+
+test('15 keeps the cookie and session usable when logout cannot acknowledge revocation', async () => {
+  const ip = '192.0.2.15'
+  const loggedIn = await login(await register(ip), ip)
+  const cookie = loggedIn.headers.get('set-cookie').split(';')[0]
+  const deleteOne = vi.spyOn(sessionStore, 'deleteOne').mockRejectedValueOnce(new Error('Revocation unavailable'))
+  try {
+    const logout = await request('logout', { body: {}, cookie, ip })
+    assert.equal(logout.status, 500)
+    assert.equal(logout.headers.get('set-cookie'), null)
+    assert.equal((await request('session', { ip, cookie })).status, 200)
+  } finally {
+    deleteOne.mockRestore()
+  }
+})
+
+test('16 rotates the old and new sessions in one majority-acknowledged transaction', async () => {
+  const ip = '192.0.2.16'
+  const account = await register(ip)
+  const first = await login(account, ip)
+  const oldCookie = first.headers.get('set-cookie').split(';')[0]
+  const { response: rotated, writes } = await captureSessionWrites(() =>
+    request('login', { body: account, cookie: oldCookie, ip }))
+
+  assert.equal(rotated.status, 200)
+  assert.deepEqual(writes.map(({ name }) => name), ['delete', 'insert', 'commitTransaction'])
+  const [deleted, inserted, committed] = writes
+  assert.ok(deleted.transaction)
+  assert.equal(inserted.transaction, deleted.transaction)
+  assert.equal(committed.transaction, deleted.transaction)
+  assert.equal(deleted.writeConcern, undefined)
+  assert.equal(inserted.writeConcern, undefined)
+  assert.equal(committed.writeConcern, 'majority')
+  const newCookie = rotated.headers.get('set-cookie').split(';')[0]
+  assert.equal((await request('session', { ip, cookie: oldCookie })).status, 401)
+  assert.equal((await request('session', { ip, cookie: newCookie })).status, 200)
 })

@@ -39,6 +39,8 @@ Both routes use cookie authentication and exact application-origin checks. Send 
 
 Accept `{ fileName, mimeType, size }`. Generate the key, persist a pending record, and sign a raw S3 PUT. Return `201` with `{ fileId, uploadUrl, expiresIn, headers }`. `headers` supplies the exact `Content-Type` and `If-None-Match` values the browser sets. The browser supplies its own `Content-Length` from the selected file body. Configure the signer to bind all three headers and verify the generated signed-header list before returning permission. If the database insert fails, issue no URL. If signing fails after the insert, attempt a conditional update to `failed` and return a generic `503`. A failed update leaves a pending record for reconciliation.
 
+`expiresIn` is the remaining signed lifetime in whole seconds when the API prepares the response. If signing leaves less than one whole second, the API withholds the URL and follows the signing failure path. Temporary credentials can shorten the effective lifetime.
+
 ### POST /api/files/:id/complete
 
 1. Validate the identifier and look up the record by both `_id` and `userId`. Return `404` for unknown or other-user IDs before contacting S3. A malformed ID returns `400`.

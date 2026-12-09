@@ -22,6 +22,7 @@ Invalid input returns `400`, invalid credentials and sessions return `401`, cros
 - Store new password credentials as a versioned bcrypt hash of a peppered, base64-encoded HMAC-SHA-384 digest. This preserves the existing 128-character limit and covers all UTF-8 bytes. Keep `PASSWORD_PEPPER` stable and separate from the JWT signing key.
 - Verify both existing scrypt formats during login. Existing records do not require a bulk rewrite, and their stored hashes are retained when users log in.
 - Sign seven-day JWTs, verify the signature, issuer, audience, expiry, and session owner, and check the token hash in MongoDB on each authenticated request. Existing opaque session cookies remain valid until expiration or rotation. Keep cookies HTTP-only, SameSite Lax, and Secure in production.
+- Read active sessions from the MongoDB primary. Acknowledge logout revocation with majority write concern before clearing the cookie. Apply majority write concern to the transaction that revokes the old session and inserts its replacement during login.
 - Count registration and login together against the existing 15-request per-IP limit for each 15-minute window. Use only validated registration fields when creating users.
 
 ## Verification

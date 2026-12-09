@@ -43,7 +43,7 @@ Run `npm run lint` and `npm run build` from `frontend`. For production, set `NOD
 
 The backend S3 integration uses `AWS_S3_BUCKET=cloudvault-storage-dev-2026` for local development and requires `AWS_REGION` to match that bucket's actual region. Configure AWS credentials through the SDK's default provider chain. The optional environment credential placeholders in `backend/.env.example` can stay blank when using a role or another provider. Use temporary credentials in production and keep real credentials outside version control.
 
-Set the S3 region and bucket before starting the backend. A signed-in client can send `{ fileName, mimeType, size }` as same-origin JSON to `POST /api/files/upload-url` and receive `{ fileId, uploadUrl, expiresIn, headers }`. Send the original file directly to S3 with a PUT and the returned headers.
+Set the S3 region and bucket before starting the backend. A signed-in client can send `{ fileName, mimeType, size }` as same-origin JSON to `POST /api/files/upload-url` and receive `{ fileId, uploadUrl, expiresIn, headers }`. `expiresIn` reports whole seconds remaining in the signed URL when the API prepares the response. Send the original file directly to S3 with a PUT and the returned headers.
 
 Confirm the upload by sending a same-origin authenticated `POST /api/files/:id/complete` with an empty body. Use the returned `fileId` in the path. The API verifies the stored object's size and declared MIME metadata and returns `{ fileId, status: "uploaded" }`. If confirmation fails temporarily, retry it with the same file ID. See the [file upload design](docs/features/file-upload/FILE_UPLOAD_DESIGN.md) for expiry and error behavior.
 

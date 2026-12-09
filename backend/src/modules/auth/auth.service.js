@@ -2,6 +2,8 @@ import { sha256 } from '../../utils/hash.js'
 import { HttpError } from '../../utils/http-error.js'
 import { hashPassword, verifyPassword } from './auth.password.js'
 
+const majorityWrite = { writeConcern: { w: 'majority' } }
+
 function publicUser(user) {
   return { id: String(user._id), email: user.email }
 }
@@ -16,7 +18,7 @@ export function createAuthService({ connection, users, sessions }, sessionTokens
     }
   }
 
-  async function revokeSession(cookieHeader, options) {
+  async function revokeSession(cookieHeader, options = majorityWrite) {
     const session = sessionTokens.read(cookieHeader)
     if (session) await sessions.deleteOne({ _id: session.hash }, options)
   }
@@ -33,7 +35,7 @@ export function createAuthService({ connection, users, sessions }, sessionTokens
     await connection.transaction(async (session) => {
       await revokeSession(cookieHeader, { session })
       await sessions.insertOne(newSession, { session })
-    })
+    }, majorityWrite)
 
     return { user: publicUser(user), token, expiresAt }
   }
