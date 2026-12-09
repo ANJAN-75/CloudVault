@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { HeadObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3'
-import { Types } from 'mongoose'
 import { test, vi } from 'vitest'
 import { connectDatabase } from '../src/config/database.js'
 import { loadS3Config } from '../src/config/env.js'
@@ -123,9 +122,9 @@ test('maps HeadObject metadata, confirmed absence, and unavailable verification'
   }
 })
 
-test('registers the file model with required metadata and indexes on the existing connection', async () => {
+test('validates file metadata, populates the owner, and enforces indexes', async () => {
   const databaseName = 'cloudvault_file_test_' + randomUUID().replaceAll('-', '')
-  const { connection, files } = await connectDatabase({
+  const { connection, files, users } = await connectDatabase({
     databaseUri: process.env.TEST_MONGODB_URI ?? 'mongodb://127.0.0.1:27017',
     databaseName,
   })
@@ -133,8 +132,13 @@ test('registers the file model with required metadata and indexes on the existin
   try {
     assert.equal(connection.models.File, files)
     assert.equal(files.collection.name, 'files')
+    const owner = await users.create({
+      name: 'Test File Owner',
+      email: 'file-owner@example.test',
+      password: 'unused-test-password',
+    })
     const metadata = {
-      userId: new Types.ObjectId(),
+      userId: owner._id,
       originalName: 'test.pdf',
       objectKey: upload.key,
       mimeType: upload.mimeType,
@@ -145,10 +149,20 @@ test('registers the file model with required metadata and indexes on the existin
     }
     await assert.rejects(new files().validate(), (error) =>
       Object.keys(metadata).every((field) => error.errors[field]?.kind === 'required'))
-    await assert.rejects(new files({ ...metadata, size: 1.5 }).validate(), { name: 'ValidationError' })
+    for (const size of [0, 1.5, 26_214_401]) {
+      await assert.rejects(new files({ ...metadata, size }).validate(), (error) => !!error.errors?.size)
+    }
+    for (const size of [1, 26_214_400]) {
+      await new files({ ...metadata, size }).validate()
+    }
+    for (const status of ['pending', 'uploaded', 'failed']) {
+      await new files({ ...metadata, status }).validate()
+    }
     await assert.rejects(new files({ ...metadata, status: 'complete' }).validate(), { name: 'ValidationError' })
     const saved = await files.create(metadata)
     assert.ok(saved.createdAt instanceof Date && saved.updatedAt instanceof Date)
+    const withOwner = await files.findById(saved._id).populate('userId', 'email').lean()
+    assert.deepEqual(withOwner.userId, { _id: owner._id, email: owner.email })
 
     const indexes = await files.collection.indexes()
     assert.ok(indexes.some(({ key }) => key.userId === 1))

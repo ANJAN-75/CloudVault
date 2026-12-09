@@ -1,7 +1,7 @@
 import { Schema } from 'mongoose'
 
 const fileSchema = new Schema({
-  userId: { type: Schema.Types.ObjectId, required: true, index: true },
+  userId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
   originalName: { type: String, required: true, trim: true, maxlength: 255 },
   objectKey: { type: String, required: true, unique: true },
   mimeType: {
