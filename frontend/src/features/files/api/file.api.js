@@ -25,6 +25,7 @@ async function postFileRequest(path, { body, signal, schema }) {
       method: 'POST',
       body,
       signal,
+      expectJson: Boolean(schema),
       fallback: 'Unable to reach the file service. Please try again.',
     })
   } catch (error) {
@@ -32,6 +33,7 @@ async function postFileRequest(path, { body, signal, schema }) {
     throw error
   }
 
+  if (!schema) return data
   const result = schema.safeParse(data)
   if (!result.success) throw new ApiError('Unexpected response from the file service. Please try again.')
   return result.data
@@ -45,11 +47,18 @@ export function requestUploadUrl({ fileName, mimeType, size }, { signal } = {}) 
   })
 }
 
-export async function completeUpload(fileId, { signal } = {}) {
+function fileActionPath(fileId, action) {
   if (!fileIdSchema.safeParse(fileId).success) throw new ApiError('Enter a valid file ID.', { status: 400 })
+  return `/api/files/${fileId}/${action}`
+}
 
-  return postFileRequest(`/api/files/${fileId}/complete`, {
+export async function completeUpload(fileId, { signal } = {}) {
+  return postFileRequest(fileActionPath(fileId, 'complete'), {
     signal,
     schema: completionSchema,
   })
+}
+
+export async function cancelUpload(fileId, { signal } = {}) {
+  return postFileRequest(fileActionPath(fileId, 'cancel'), { signal })
 }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { authRequest } from '../src/auth/authApi.js'
-import { completeUpload, requestUploadUrl } from '../src/features/files/api/file.api.js'
+import { cancelUpload, completeUpload, requestUploadUrl } from '../src/features/files/api/file.api.js'
 import { ApiError } from '../src/lib/apiClient.js'
 
 const fileId = '0123456789abcdef01234567'
@@ -75,6 +75,23 @@ test('rejects invalid completion IDs before requesting a route', async (context)
     await assert.rejects(completeUpload(invalid), { status: 400, message: 'Enter a valid file ID.' })
   }
   assert.equal(fetch.mock.callCount(), 0)
+})
+
+test('cancels a known file with a bodyless POST and accepts both pending and completed cleanup', async (context) => {
+  let calls = 0
+  const fetch = context.mock.method(globalThis, 'fetch', async () => new Response(null, { status: calls++ === 0 ? 202 : 204 }))
+  const signal = new AbortController().signal
+
+  assert.equal(await cancelUpload(fileId, { signal }), null)
+  assert.equal(await cancelUpload(fileId), null)
+  await assert.rejects(cancelUpload('..'), { status: 400 })
+  assert.equal(fetch.mock.callCount(), 2)
+  const [path, options] = fetch.mock.calls[0].arguments
+  assert.equal(path, `/api/files/${fileId}/cancel`)
+  assert.equal(options.method, 'POST')
+  assert.equal(options.body, undefined)
+  assert.equal(options.credentials, 'same-origin')
+  assert.equal(options.signal, signal)
 })
 
 test('redirects a file API 401 to login and preserves the backend error', async (context) => {

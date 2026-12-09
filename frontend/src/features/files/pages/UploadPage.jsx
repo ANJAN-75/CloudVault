@@ -16,12 +16,7 @@ export default function UploadPage() {
               <Button variant="outline" onClick={retry}>Retry session check</Button>
             </div>
           )}>
-            {() => (
-              <>
-                <p className="mt-0 mb-4 text-sm text-vault-muted">Preview mode. Files stay on this device.</p>
-                <FileUpload />
-              </>
-            )}
+            {() => <FileUpload />}
           </SessionGate>
         </div>
       </div>

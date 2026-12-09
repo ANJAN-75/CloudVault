@@ -39,13 +39,15 @@ Open `http://localhost:5173`. Register with a name, email, and password at `/reg
 
 Run `npm run lint` and `npm run build` from `frontend`. For production, set `NODE_ENV=production` and `APP_ORIGIN` to your public HTTPS origin. Route `/api` to Express and serve `index.html` for direct visits to frontend routes. If Express is behind a reverse proxy, set `TRUST_PROXY` to the trusted proxy address or subnet so the API can rate-limit by client IP.
 
-For the upload interface preview, sign in and choose **Upload a file** on the account page, or open `/files/upload`. Choose or drop a single PDF, JPG, PNG, or TXT file up to 25 MiB. Use **Replace file** or **Remove file** to change the selection. **Preview upload** simulates progress and verification locally, and **Cancel** ends an active preview. File bytes stay on the device. Run `node --test` from `frontend` for the upload schema and mocked application API tests.
+To transfer a file, sign in and choose **Upload a file** on the account page, or open `/files/upload`. Choose or drop a single PDF, JPG, PNG, or TXT file up to 25 MiB. **Upload file** sends the raw file directly to S3 and displays progress. After S3 accepts the transfer, the page shows that confirmation is pending. **Cancel upload** stops an active transfer and requests cleanup when the application has a file ID. Run `node --test` from `frontend` for the upload schema, application API, and mocked transfer tests.
 
 ## File storage configuration
 
 The backend S3 integration uses `AWS_S3_BUCKET=cloudvault-storage-dev-2026` for local development and requires `AWS_REGION` to match that bucket's actual region. Configure AWS credentials through the SDK's default provider chain. The optional environment credential placeholders in `backend/.env.example` can stay blank when using a role or another provider. Use temporary credentials in production and keep real credentials outside version control.
 
 Set the S3 region and bucket before starting the backend. A signed-in client can send `{ fileName, mimeType, size }` as same-origin JSON to `POST /api/files/upload-url` and receive `{ fileId, uploadUrl, expiresIn, headers }`. `expiresIn` reports whole seconds remaining in the signed URL when the API prepares the response. Send the original file directly to S3 with a PUT and the returned headers.
+
+For browser uploads, S3 CORS must allow each approved frontend origin, the `PUT` method, and the `Content-Type` and `If-None-Match` request headers. The browser sets the signed `Content-Length` from the file body. See the [file upload design](docs/features/file-upload/FILE_UPLOAD_DESIGN.md#security-and-recovery) for CORS and browser verification requirements.
 
 Confirm the upload by sending a same-origin authenticated `POST /api/files/:id/complete` with an empty body. Use the returned `fileId` in the path. The API verifies the stored object's size and declared MIME metadata and returns `{ fileId, status: "uploaded" }`. If confirmation fails temporarily, retry it with the same file ID. See the [file upload design](docs/features/file-upload/FILE_UPLOAD_DESIGN.md) for expiry and error behavior.
 

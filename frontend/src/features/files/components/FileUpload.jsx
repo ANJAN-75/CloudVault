@@ -1,7 +1,8 @@
-import { useEffect, useId, useState } from 'react'
+import { useId } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Button } from '../../../components/ui/button'
+import { useFileUpload } from '../hooks/useFileUpload'
 import { fileSelectionSchema } from '../schemas/file.schema'
 import FileDropzone from './FileDropzone'
 import UploadProgress from './UploadProgress'
@@ -25,45 +26,23 @@ export default function FileUpload() {
   const files = useWatch({ name: 'files', control })
   const file = isValid ? files[0] : undefined
   const error = errors.files?.message || errors.files?.[0]?.message
-  const [phase, setPhase] = useState('idle')
-  const [percent, setPercent] = useState(0)
-  const busy = phase === 'uploading' || phase === 'verifying'
-
-  useEffect(() => {
-    if (phase === 'uploading') {
-      const timer = window.setTimeout(() => {
-        if (percent === 100) setPhase('verifying')
-        else setPercent(percent + 10)
-      }, 140)
-      return () => window.clearTimeout(timer)
-    }
-    if (phase === 'verifying') {
-      const timer = window.setTimeout(() => setPhase('success'), 550)
-      return () => window.clearTimeout(timer)
-    }
-  }, [phase, percent])
+  const { upload, locked, startUpload, cancel, clearStatus } = useFileUpload()
 
   function select(selection) {
-    if (busy) return
+    if (locked) return
     setValue('files', Array.from(selection), { shouldValidate: true })
-    setPhase('idle')
-  }
-
-  function startPreview() {
-    if (busy) return
-    setPercent(0)
-    setPhase('uploading')
+    clearStatus()
   }
 
   function clearSelection() {
     reset()
-    setPhase(busy ? 'cancelled' : 'idle')
+    clearStatus()
   }
 
   return (
-    <form onSubmit={handleSubmit(startPreview)} className="grid min-w-0 gap-4">
+    <form onSubmit={handleSubmit(({ files }) => startUpload(files))} className="grid min-w-0 gap-4">
       <FileDropzone
-        disabled={busy}
+        disabled={locked}
         hasSelection={Boolean(file)}
         hintId={hintId}
         errorId={error ? errorId : undefined}
@@ -82,10 +61,16 @@ export default function FileUpload() {
           </div>
         </dl>
       )}
-      <UploadProgress phase={phase} percent={percent} />
+      <UploadProgress upload={upload} />
       <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
-        <Button variant="outline" onClick={clearSelection} disabled={!file}>{busy ? 'Cancel' : 'Remove file'}</Button>
-        <Button type="submit" disabled={!file || busy}>Preview upload</Button>
+        {locked ? (
+          <Button variant="outline" onClick={cancel} disabled={upload.phase === 'cancelling'}>
+            {upload.phase === 'cancelFailed' ? 'Retry cancellation' : 'Cancel upload'}
+          </Button>
+        ) : (
+          <Button variant="outline" onClick={clearSelection} disabled={!file}>Remove file</Button>
+        )}
+        <Button type="submit" disabled={!file || locked}>Upload file</Button>
       </div>
     </form>
   )

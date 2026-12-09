@@ -11,6 +11,7 @@ export async function apiRequest(path, {
   method = 'GET',
   body,
   signal,
+  expectJson = true,
   fallback = 'Unable to reach the service. Please try again.',
 } = {}) {
   let response
@@ -30,7 +31,7 @@ export async function apiRequest(path, {
     throw new ApiError(fallback)
   }
 
-  if (response.status === 204) return null
+  if (response.status === 204 || (response.ok && !expectJson)) return null
 
   let data
   if (response.headers.get('content-type')?.includes('application/json')) {
