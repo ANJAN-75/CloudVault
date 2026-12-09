@@ -1,17 +1,13 @@
 import { Router } from 'express'
 import { requireAppOrigin, limitAuthAttempts, requireSession } from '../../middlewares/auth.middleware.js'
 import { createAuthController } from './auth.controller.js'
-import { createAuthService } from './auth.service.js'
-import { createSessionTokens } from './auth.session.js'
 import { loginSchema, registrationSchema, validateCredentials } from './auth.validation.js'
 
-export function createAuthRouter(config, collections) {
+export function createAuthRouter(config, { attempts, authService, sessionTokens }) {
   const router = Router()
-  const sessionTokens = createSessionTokens(config)
-  const authService = createAuthService(collections, sessionTokens, config.passwordPepper)
   const controller = createAuthController(authService, sessionTokens)
   const sameOrigin = requireAppOrigin(config.origin)
-  const rateLimit = limitAuthAttempts(collections.attempts)
+  const rateLimit = limitAuthAttempts(attempts)
   const validateRegistration = validateCredentials(registrationSchema, 'Enter a valid email and a password of 15 to 128 characters.')
   const validateLogin = validateCredentials(loginSchema, 'Enter a valid email and password.')
 

@@ -139,11 +139,13 @@ test('generates a five-minute S3 URL with all required headers offline', async (
     requestHandler: { handle() { throw new Error('Network disabled for this test') }, destroy() {} },
   })
   try {
-    const result = await createS3Service({ client, bucket }).signUpload(upload)
+    const signingDate = new Date('2025-01-01T00:00:00.000Z')
+    const result = await createS3Service({ client, bucket }).signUpload({ ...upload, signingDate })
     const url = new URL(result.uploadUrl)
     assert.equal(url.hostname, bucket + '.s3.' + region + '.amazonaws.com')
     assert.equal(url.pathname, '/' + upload.key)
     assert.equal(url.searchParams.get('X-Amz-Expires'), '300')
+    assert.equal(url.searchParams.get('X-Amz-Date'), '20250101T000000Z')
     assert.deepEqual(url.searchParams.get('X-Amz-SignedHeaders').split(';'), [
       'content-length', 'content-type', 'host', 'if-none-match',
     ])

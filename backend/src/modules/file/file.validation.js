@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { HttpError } from '../../utils/http-error.js'
 
 const maxUploadSize = 25 * 1024 * 1024
 const extensionsByMimeType = {
@@ -34,3 +35,11 @@ export const completeUploadParamsSchema = z.strictObject({
 })
 
 export const completeUploadBodySchema = z.strictObject({}).default({})
+
+export function validateUploadMetadata(req, _res, next) {
+  const result = uploadMetadataSchema.safeParse(req.body)
+  if (!result.success) throw new HttpError(400, 'Enter a valid file name, MIME type, and size.')
+
+  req.body = result.data
+  next()
+}

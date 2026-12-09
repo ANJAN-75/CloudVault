@@ -14,7 +14,7 @@ export function createS3Service({
   bucket = loadS3Config().bucket,
   sign = getSignedUrl,
 } = {}) {
-  async function signUpload({ userId, key, size, mimeType }) {
+  async function signUpload({ userId, key, size, mimeType, signingDate }) {
     const keyMatch = typeof key === 'string' && uploadKeyPattern.exec(key)
     if (!keyMatch || keyMatch[0] !== key || keyMatch[1] !== userId) {
       throw new TypeError('Invalid server-assigned upload key.')
@@ -38,6 +38,7 @@ export function createS3Service({
       const uploadUrl = await sign(client, command, {
         expiresIn,
         signableHeaders: new Set(requiredHeaders),
+        ...(signingDate && { signingDate }),
       })
       const url = new URL(uploadUrl)
       const signedHeaders = url.searchParams.get('X-Amz-SignedHeaders')?.split(';') ?? []
@@ -66,5 +67,5 @@ export function createS3Service({
     }
   }
 
-  return { signUpload, headObject }
+  return { signUpload, headObject, uploadUrlExpiresIn: expiresIn }
 }
