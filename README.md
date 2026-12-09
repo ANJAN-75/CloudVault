@@ -39,7 +39,7 @@ Open `http://localhost:5173`. Register with a name, email, and password at `/reg
 
 Run `npm run lint` and `npm run build` from `frontend`. For production, set `NODE_ENV=production` and `APP_ORIGIN` to your public HTTPS origin. Route `/api` to Express and serve `index.html` for direct visits to frontend routes. If Express is behind a reverse proxy, set `TRUST_PROXY` to the trusted proxy address or subnet so the API can rate-limit by client IP.
 
-For the upload interface preview, sign in and choose **Upload a file** on the account page, or open `/files/upload`. Choose or drop a single PDF, JPG, PNG, or TXT file up to 25 MiB. Use **Replace file** or **Remove file** to change the selection. **Preview upload** simulates progress and verification locally, and **Cancel** ends an active preview. File bytes stay on the device. Run `node --test tests/file.schema.test.js` from `frontend` to check the upload validation rules.
+For the upload interface preview, sign in and choose **Upload a file** on the account page, or open `/files/upload`. Choose or drop a single PDF, JPG, PNG, or TXT file up to 25 MiB. Use **Replace file** or **Remove file** to change the selection. **Preview upload** simulates progress and verification locally, and **Cancel** ends an active preview. File bytes stay on the device. Run `node --test` from `frontend` for the upload schema and mocked application API tests.
 
 ## File storage configuration
 
