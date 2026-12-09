@@ -40,7 +40,15 @@ export function createAuthService({ connection, users, sessions }, sessionTokens
 
   async function findSessionUser(cookieHeader) {
     const token = sessionTokens.read(cookieHeader)
-    const session = token && await sessions.findOne({ _id: token.hash, expiresAt: { $gt: new Date() } })
+    const session = token && await sessions.findOne(
+  {
+    _id: token.hash,
+    expiresAt: { $gt: new Date() }
+  },
+  {
+    readPreference: "primary"
+  }
+);
     if (!session || (token.userId && token.userId !== String(session.userId))) return null
 
     const user = await users.findById(session.userId).select('email').lean()

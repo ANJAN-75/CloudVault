@@ -4,6 +4,8 @@
 
 This proposal covers a single new file upload and its confirmation. Listing, replacement, rename, download, sharing, user-facing deletion, folders, multipart uploads, subscription plans, AI processing, Lambda, SNS, and SES are outside this increment. The broader Phase 1 notification requirement still applies. A future event consumer must reconcile object creation with a confirmed file operation before it publishes a notification.
 
+The [storage quota increment](#storage-quota) adds upload cancellation, user-facing deletion, and automated reconciliation to the original upload flow.
+
 - Reuse the MongoDB connection created in `backend/src/config/database.js` and register the file model on that connection. Keep the native session and rate-limit stores and the existing authentication contracts.
 - Reuse `requireSession`, `requireAppOrigin`, and the centralized error handler. Compose a shared auth service instance for the auth and file routers when wiring the feature. Use `req.user.id` as the owner after server-side session verification.
 - Keep app composition in `app.js` and live dependency construction in `server.js`. Inject the S3 adapter so existing Vitest and Supertest tests can exercise HTTP requests without AWS credentials. Keep upload JSON within the existing Express body limit.
@@ -69,5 +71,13 @@ Before release, an explicitly approved real-S3 smoke test must verify that each 
 - Confirm the actual development bucket region, approved browser origins, and deployed IAM permissions before any separately approved S3 smoke test.
 - Review the initial file types, limits, confirmation window, and cleanup ownership before implementation. Confirm which browsers the release gate covers.
 - Confirm the scope of approved frontend tooling adoption and the rollout point for the broader Phase 1 notification integration.
+
+## Storage quota
+
+- Users have a persisted limit, used bytes, and reserved bytes. A MongoDB transaction reserves bytes and creates the upload record before permission is issued. Completion verifies the exact S3 byte length and moves reserved bytes to used in the same transaction as the file status update.
+- A file record tracks its original bucket, accounted bytes, and whether accounting is reserved, used, or released. An owner can cancel an unfinished upload or queue deletion of a confirmed file. A worker also claims abandoned attempts after their confirmation deadline. Expiry does not select confirmed files.
+- Before releasing bytes, the worker conditionally occupies the same object key with a zero-byte marker. This removes the current payload and blocks replay of create-only upload permissions. For versioned buckets, it removes exact historical object versions at that key and verifies the marker still owns the current version. Keep markers outside deletion lifecycle rules.
+- MongoDB leases let another worker resume after a crash. S3 work takes place outside the database transaction. A verified marker can be retried, and a transaction releases counters only for the claimed accounting state. Ambiguous S3 results retain the charge and retry.
+- Legacy counters are initialized once per user with file mutations paused. The migration verifies existing uploaded objects and conservatively accounts for unresolved attempts. See the [storage quota setup](../../../README.md#storage-quota-setup) for operational steps.
 
 See [backend tasks](FILE_UPLOAD_TASKS.md) and the [frontend design](FILE_UPLOAD_FRONTEND_DESIGN.md).

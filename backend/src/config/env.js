@@ -1,12 +1,19 @@
 import { z } from 'zod'
 
+export const defaultStorageLimitBytes = 1024 ** 3
+
 const secret = z.string().refine((value) => Buffer.byteLength(value) >= 32, {
   error: 'must contain at least 32 bytes',
 })
 
-const schema = z.object({
+const storageSchema = z.object({
   MONGODB_URI: z.string().regex(/^mongodb(?:\+srv)?:\/\/\S+$/),
   MONGODB_DATABASE: z.string().trim().min(1).default('cloudvault'),
+  DEFAULT_STORAGE_LIMIT_BYTES: z.string().regex(/^\d+$/).transform(Number)
+    .pipe(z.int().nonnegative()).default(defaultStorageLimitBytes),
+})
+
+const schema = storageSchema.extend({
   APP_ORIGIN: z.url({ protocol: /^https?$/ }).default('http://localhost:5173'),
   PORT: z.string().regex(/^\d+$/).transform(Number).pipe(z.int().min(0).max(65535)).default(3000),
   JWT_SECRET: secret,
@@ -37,6 +44,18 @@ export function loadS3Config(environment = process.env) {
   return { region, bucket }
 }
 
+function storageConfig(values) {
+  return {
+    databaseUri: values.MONGODB_URI,
+    databaseName: values.MONGODB_DATABASE,
+    defaultStorageLimit: values.DEFAULT_STORAGE_LIMIT_BYTES,
+  }
+}
+
+export function loadStorageConfig(environment = process.env) {
+  return storageConfig(parseEnvironment(storageSchema, environment))
+}
+
 export function loadConfig(environment = process.env) {
   const values = parseEnvironment(schema, environment)
   const origin = new URL(values.APP_ORIGIN).origin
@@ -44,8 +63,7 @@ export function loadConfig(environment = process.env) {
   if (secureCookies && !origin.startsWith('https://')) throw new Error('APP_ORIGIN must use HTTPS in production.')
 
   return {
-    databaseUri: values.MONGODB_URI,
-    databaseName: values.MONGODB_DATABASE,
+    ...storageConfig(values),
     origin,
     port: values.PORT,
     jwtSecret: values.JWT_SECRET,

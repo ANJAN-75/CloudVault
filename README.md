@@ -51,20 +51,27 @@ Confirm the upload by sending a same-origin authenticated `POST /api/files/:id/c
 
 If the S3 PUT times out, returns a conflict, or its result is uncertain, try confirmation with the same file ID first. A `503` during confirmation also calls for retrying the same ID. If S3 confirms absence and the upload URL has expired, request a new upload URL and file ID. A metadata mismatch is terminal for that attempt.
 
-Operators can preview reconciliation for one file ID. Verify that the configured MongoDB database and S3 bucket belong to the same deployment. The preview reads the record and S3 metadata. It requires no delete permission.
+### Storage quota setup
+
+Set `DEFAULT_STORAGE_LIMIT_BYTES` to a nonnegative integer. The default is `1073741824` bytes (1 GiB). The default is applied to new users and legacy users without an existing limit during backfill. Existing per-user limits are stored on the user record and can be changed through authorized database administration. A limit below current usage blocks new reservations while allowing deletions. The upload API returns `409` when the available quota cannot cover the requested size.
+
+Use authenticated, same-origin `POST /api/files/:id/cancel` for an unfinished upload and `DELETE /api/files/:id` for a confirmed file. The API returns `202` while storage cleanup is pending and `204` once it is finished. Retry with the same ID. Cancellation and deletion retain the affected quota until the worker verifies that the key cannot accept a replay and that the payload has been removed. Abandoned uploads become eligible when the existing 24-hour confirmation deadline ends.
+
+For existing data, pause file mutations, legacy cleanup jobs, and registration on any instance still running the old code. Confirm that the MongoDB database and bucket are paired and audit for S3 payloads without a matching file record. Run the preview first and investigate failed users before proceeding. The script verifies legacy uploaded objects and retains a conservative reservation for unresolved attempts. Apply is atomic per user and can be rerun. Users whose migration is incomplete receive `503` for new reservations and file mutations that require accounting.
 
 ```sh
 cd backend
-node --env-file-if-exists=.env scripts/reconcile-upload.js FILE_ID
+node --env-file-if-exists=.env scripts/migrate-storage-quota.js
+node --env-file-if-exists=.env scripts/migrate-storage-quota.js --apply
 ```
 
-Only a pending or failed record at least one hour past both the upload URL expiry and confirmation deadline is eligible. After separate authorization to apply cleanup, pass the same file ID and the `reviewedObject` value from the preview to the command. Use a separately authorized identity with permission to delete the reviewed object or version.
+Start the worker as a separately supervised process after authorizing its AWS role and verifying live conditional operations. The worker and migration scripts require MongoDB and S3 settings. Keep auth secrets in the API environment. Scope the worker role to the application object prefix and its bucket. The worker needs object HEAD and conditional PUT, bucket versioning lookup, and permission to distinguish a missing object from denied access. Versioned or suspended buckets also need version listing and deletion of exact versions. Keep the API's signing identity create-only. [AWS conditional writes](https://docs.aws.amazon.com/AmazonS3/latest/userguide/conditional-writes.html) · [AWS HeadObject permissions](https://docs.aws.amazon.com/AmazonS3/latest/API/API_HeadObject.html)
 
 ```sh
-node --env-file-if-exists=.env scripts/reconcile-upload.js FILE_ID --apply REVIEWED_OBJECT
+node --env-file-if-exists=.env scripts/storage-quota-worker.js
 ```
 
-Apply claims a pending record as failed, rechecks eligibility, and deletes only the reviewed version or current object with a matching ETag. It retains MongoDB metadata. Record the reported outcome and file ID for follow-up. For `unavailable`, resolve the access or network issue and retry the same command. For `changed` or `delete-marker`, review the current object or version history before any further deletion. Run a fresh preview later to check for objects that arrived after cleanup. [AWS conditional deletes](https://docs.aws.amazon.com/AmazonS3/latest/userguide/conditional-deletes.html) · [AWS object versions](https://docs.aws.amazon.com/AmazonS3/latest/userguide/DeletingObjectVersions.html)
+The worker claims small batches from MongoDB and retries failed work. It leaves a zero-byte marker at each closed key, so a create-only PUT that is still usable cannot refill it. Exclude these markers from lifecycle deletion and ensure normal application credentials cannot remove them. Markers and file records consume object and database metadata. The byte quota covers file payloads. For an authorized one-record reconciliation, run `node --env-file-if-exists=.env scripts/reconcile-upload.js --apply-quota FILE_ID`. The legacy preview/apply form operates on pre-migration records only.
 
 ### Manual S3 smoke test
 

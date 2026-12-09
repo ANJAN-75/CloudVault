@@ -3,7 +3,7 @@ import { requireAppOrigin, requireSession } from '../../middlewares/auth.middlew
 import { HttpError } from '../../utils/http-error.js'
 import { createFileController } from './file.controller.js'
 import { createFileService } from './file.service.js'
-import { validateUploadConfirmation, validateUploadMetadata } from './file.validation.js'
+import { validateFileAction, validateUploadConfirmation, validateUploadMetadata } from './file.validation.js'
 
 const requestWindowMs = 15 * 60 * 1000
 
@@ -26,9 +26,9 @@ function limitFileRequests(attempts, { counter, maximum, errorMessage }) {
   }
 }
 
-export function createFileRouter(config, { files, attempts }, { authService, s3, parseJson }) {
+export function createFileRouter(config, { connection, users, files, attempts }, { authService, s3, parseJson }) {
   const router = Router()
-  const controller = createFileController(createFileService({ files, s3 }))
+  const controller = createFileController(createFileService({ connection, users, files, s3 }))
   const sameOrigin = requireAppOrigin(config.origin)
   const signedIn = requireSession(authService)
   const limitUpload = limitFileRequests(attempts, {
@@ -40,6 +40,11 @@ export function createFileRouter(config, { files, attempts }, { authService, s3,
     counter: 'file-confirmation',
     maximum: 30,
     errorMessage: 'Too many upload confirmations. Try again later.',
+  })
+  const limitCleanup = limitFileRequests(attempts, {
+    counter: 'file-cleanup',
+    maximum: 30,
+    errorMessage: 'Too many file cleanup requests. Try again later.',
   })
 
   router.use((_req, res, next) => {
@@ -64,6 +69,8 @@ export function createFileRouter(config, { files, attempts }, { authService, s3,
     validateUploadConfirmation,
     controller.completeUpload,
   )
+  router.post('/:id/cancel', sameOrigin, signedIn, limitCleanup, parseJson, validateFileAction, controller.cancelUpload)
+  router.delete('/:id', sameOrigin, signedIn, limitCleanup, parseJson, validateFileAction, controller.deleteFile)
   router.use((error, _req, _res, next) => {
     // Express decodes route parameters before the validation middleware runs.
     if (error instanceof URIError && error.status === 400) {

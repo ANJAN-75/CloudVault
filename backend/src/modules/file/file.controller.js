@@ -9,5 +9,13 @@ export function createFileController(fileService) {
     res.status(200).json(file)
   }
 
-  return { requestUpload, completeUpload }
+  async function cancelUpload(req, res) {
+    res.status(await fileService.requestCleanup(req.user.id, req.params.id, 'cancel')).end()
+  }
+
+  async function deleteFile(req, res) {
+    res.status(await fileService.requestCleanup(req.user.id, req.params.id, 'delete')).end()
+  }
+
+  return { requestUpload, completeUpload, cancelUpload, deleteFile }
 }

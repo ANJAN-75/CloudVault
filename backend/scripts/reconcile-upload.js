@@ -1,15 +1,19 @@
 import { pathToFileURL } from 'node:url'
 import mongoose from 'mongoose'
-import { loadConfig, loadS3Config } from '../src/config/env.js'
+import { loadStorageConfig, loadS3Config } from '../src/config/env.js'
 import { getS3Client } from '../src/integrations/aws/s3.client.js'
 import { createS3CleanupService } from '../src/integrations/aws/s3.service.js'
 import { reconcileFileUpload } from '../src/modules/file/file.cleanup.js'
 import { defineFile } from '../src/modules/file/file.model.js'
 import { completeUploadParamsSchema } from '../src/modules/file/file.validation.js'
+import { runStorageWorker } from './storage-quota-worker.js'
 
-const usage = 'Usage: node --env-file-if-exists=.env scripts/reconcile-upload.js <fileId> [--apply <reviewedObject>]'
+const usage = 'Usage: node --env-file-if-exists=.env scripts/reconcile-upload.js <fileId> [--apply <reviewedObject>] or --apply-quota <fileId>'
 
 async function run(args) {
+  if (args.length === 2 && args[0] === '--apply-quota') {
+    return runStorageWorker(['--once', args[1]])
+  }
   if (args.length === 0 || (args.length === 1 && args[0] === '--help')) {
     console.log(usage)
     return 0
@@ -26,7 +30,7 @@ async function run(args) {
   let config
   let bucket
   try {
-    config = loadConfig()
+    config = loadStorageConfig()
     bucket = loadS3Config().bucket
   } catch (error) {
     // Config errors contain setting names only.
@@ -60,5 +64,10 @@ async function run(args) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  process.exitCode = await run(process.argv.slice(2))
+  try {
+    process.exitCode = await run(process.argv.slice(2))
+  } catch {
+    console.error('Upload reconciliation could not finish. Retry or inspect the record.')
+    process.exitCode = 1
+  }
 }

@@ -9,7 +9,7 @@ const maxUploadSize = 25 * 1024 * 1024
 const requiredHeaders = ['content-length', 'content-type', 'if-none-match']
 const uploadKeyPattern = /^users\/([a-f0-9]{24})\/[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/
 
-function requireOwnedKey(userId, key) {
+export function requireOwnedKey(userId, key) {
   const match = typeof key === 'string' && uploadKeyPattern.exec(key)
   if (!match || match[0] !== key || match[1] !== userId) throw new TypeError('Invalid server-assigned upload key.')
 }
@@ -68,16 +68,16 @@ export function createS3Service({
     }
   }
 
-  async function headObject(key) {
-    const result = await readObject(client, { Bucket: bucket, Key: key })
+  async function headObject(key, targetBucket = bucket) {
+    const result = await readObject(client, { Bucket: targetBucket, Key: key })
     if (result.status !== 'found') return result
     return { status: 'found', size: result.object.ContentLength, mimeType: result.object.ContentType }
   }
 
-  return { signUpload, headObject, uploadUrlExpiresIn: expiresIn }
+  return { bucket, signUpload, headObject, uploadUrlExpiresIn: expiresIn }
 }
 
-function isObjectETag(value) {
+export function isObjectETag(value) {
   return typeof value === 'string' && /^"[^"\p{Cc}]+"$/u.exec(value)?.[0] === value
 }
 

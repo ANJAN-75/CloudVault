@@ -54,3 +54,13 @@ export function validateUploadConfirmation(req, _res, next) {
   req.params = params.data
   next()
 }
+
+export function validateFileAction(req, _res, next) {
+  const params = completeUploadParamsSchema.safeParse(req.params)
+  if (!params.success) throw new HttpError(400, 'Enter a valid file ID.')
+  if (!completeUploadBodySchema.safeParse(req.body).success) {
+    throw new HttpError(400, 'This file action does not accept request fields.')
+  }
+  req.params = params.data
+  next()
+}

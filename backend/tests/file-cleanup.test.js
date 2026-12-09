@@ -186,6 +186,28 @@ test('allows a retry after deletion failure and reports precondition failures an
   assert.equal((await stores.files.findById(file._id)).status, 'failed')
 })
 
+test('an uncertain delete can be retried without deleting another file or a replacement object', async () => {
+  const file = await createFile()
+  const other = await createFile()
+  send.mockResolvedValueOnce(observedObject).mockResolvedValueOnce(observedObject)
+  const preview = await reconcile(file)
+  assert.equal((await reconcile(other, preview.reviewedObject)).status, 'changed')
+  assert.equal((await stores.files.findById(other._id)).status, 'pending')
+  assert.equal(commands(DeleteObjectCommand).length, 0)
+
+  send.mockResolvedValueOnce(observedObject).mockRejectedValueOnce(new Error('Delete response was lost'))
+  assert.equal((await reconcile(file, preview.reviewedObject)).status, 'unavailable')
+  assert.equal((await stores.files.findById(file._id)).status, 'failed')
+
+  send.mockRejectedValueOnce(s3Error(404))
+  assert.equal((await reconcile(file, preview.reviewedObject)).status, 'missing')
+  send.mockResolvedValueOnce({ ...observedObject, ETag: '"replacement-hash"' })
+  assert.equal((await reconcile(file, preview.reviewedObject)).status, 'changed')
+  const deletes = commands(DeleteObjectCommand)
+  assert.equal(deletes.length, 1)
+  assert.equal(deletes[0].input.Key, file.objectKey)
+})
+
 test('rejects unsafe keys and HEAD responses without exact object metadata', async () => {
   const unsafe = await createFile({ objectKey: 'smoke-tests/unrelated.txt' })
   await assert.rejects(reconcile(unsafe), { message: 'Invalid server-assigned upload key.' })

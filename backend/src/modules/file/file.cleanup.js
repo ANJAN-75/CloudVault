@@ -7,6 +7,7 @@ export async function reconcileFileUpload({ files, s3, fileId, expectedObject })
   const deadlines = {
     uploadExpiresAt: { $lte: cutoff },
     confirmationDeadlineAt: { $lte: cutoff },
+    quotaState: { $exists: false },
   }
   const file = await files.findOne({
     _id: fileId,

@@ -7,6 +7,8 @@ import { createApp } from '../src/app.js'
 import { connectDatabase } from '../src/config/database.js'
 import { loadConfig } from '../src/config/env.js'
 import { createS3Service } from '../src/integrations/aws/s3.service.js'
+import { reconcileFileUpload } from '../src/modules/file/file.cleanup.js'
+import { processStorageCleanup } from '../src/modules/file/file.quota-cleanup.js'
 
 const databaseName = 'cloudvault_upload_test_' + randomUUID().replaceAll('-', '')
 const origin = 'https://cloudvault.test'
@@ -97,6 +99,15 @@ async function createPendingFile(session) {
   return stores.files.findById(response.body.fileId).lean()
 }
 
+async function storage(userId) {
+  const user = await stores.users.findById(userId).lean()
+  return {
+    storageLimit: user.storageLimit,
+    usedStorage: user.usedStorage,
+    reservedStorage: user.reservedStorage,
+  }
+}
+
 test('requires an authenticated session and the exact app origin', async () => {
   assert.equal((await upload()).status, 401)
   const session = await createSession()
@@ -107,7 +118,26 @@ test('requires an authenticated session and the exact app origin', async () => {
   }
   assert.equal(sign.mock.calls.length, 0)
   assert.equal(await stores.files.countDocuments({ userId: session.userId }), 0)
+  assert.equal((await storage(session.userId)).reservedStorage, 0)
   assert.equal(await stores.attempts.countDocuments({ _id: { $regex: '^file-upload:' + session.userId + ':' } }), 0)
+})
+
+test('rejects a revoked session on both file routes without contacting S3', async () => {
+  const session = await createSession()
+  const file = await createPendingFile(session)
+  const logout = await api.post('/api/auth/logout').set('Origin', origin).set('Cookie', session.cookie)
+  assert.equal(logout.status, 204)
+  sign.mockClear()
+
+  for (const request of [() => upload(session), () => complete(String(file._id), session)]) {
+    const response = await request()
+    assert.equal(response.status, 401)
+    assert.equal(response.headers['cache-control'], 'no-store')
+  }
+  assert.equal(sign.mock.calls.length, 0)
+  assert.equal(sendHead.mock.calls.length, 0)
+  assert.equal(await stores.files.countDocuments({ userId: session.userId }), 1)
+  assert.equal((await stores.files.findById(file._id)).status, 'pending')
 })
 
 test('rejects invalid metadata and client-supplied ownership, keys, and status', async () => {
@@ -124,6 +154,9 @@ test('rejects invalid metadata and client-supplied ownership, keys, and status',
     .set('Origin', origin).set('Cookie', session.cookie).type('json').send('{')
   assert.equal(malformed.status, 400)
   assert.equal(malformed.headers['cache-control'], 'no-store')
+  const oversizedBody = await upload({ ...session, body: { ...metadata, fileName: 'a'.repeat(4096) } })
+  assert.equal(oversizedBody.status, 413)
+  assert.equal(oversizedBody.headers['cache-control'], 'no-store')
   assert.equal(sign.mock.calls.length, 0)
   assert.equal(await stores.files.countDocuments({ userId: session.userId }), 0)
 })
@@ -177,11 +210,15 @@ test('returns a safe error and skips signing when the pending insert fails', asy
 
 test('returns a safe error and marks the pending record failed when signing fails', async () => {
   const session = await createSession()
-  sign.mockRejectedValueOnce(new Error('Private AWS diagnostic'))
+  const logs = vi.spyOn(console, 'error').mockImplementation(() => {})
+  const diagnostic = 'https://s3.example.test/object?X-Amz-Signature=synthetic-private-value'
+  sign.mockRejectedValueOnce(new Error(diagnostic))
   const response = await upload(session)
   assert.equal(response.status, 503)
   assert.deepEqual(response.body, { error: 'Could not sign the S3 upload.' })
   assert.equal((await stores.files.findOne({ userId: session.userId })).status, 'failed')
+  assert.equal((await storage(session.userId)).reservedStorage, 0)
+  assert.ok(!JSON.stringify(logs.mock.calls).includes('synthetic-private-value'))
 })
 
 test('keeps a reconcilable pending record when the failure update cannot be saved', async () => {
@@ -192,6 +229,37 @@ test('keeps a reconcilable pending record when the failure update cannot be save
   assert.equal(response.status, 503)
   assert.deepEqual(response.body, { error: 'Could not sign the S3 upload.' })
   assert.equal((await stores.files.findOne({ userId: session.userId })).status, 'pending')
+})
+
+test('fails closed and suppresses sensitive diagnostics when a counter or file lookup fails', async () => {
+  const session = await createSession()
+  const file = await createPendingFile(session)
+  const id = String(file._id)
+  const diagnostic = 'synthetic-private-database-diagnostic'
+  const logError = vi.spyOn(console, 'error').mockImplementation(() => {})
+  sign.mockClear()
+  vi.spyOn(stores.attempts, 'findOneAndUpdate')
+    .mockRejectedValueOnce(new Error(diagnostic))
+    .mockRejectedValueOnce(new Error(diagnostic))
+
+  for (const request of [() => upload(session), () => complete(id, session)]) {
+    const response = await request()
+    assert.equal(response.status, 500)
+    assert.equal(response.headers['cache-control'], 'no-store')
+    assert.deepEqual(response.body, { error: 'Something went wrong. Please try again.' })
+  }
+
+  vi.spyOn(stores.files, 'findOne').mockImplementationOnce(() => {
+    throw new Error(diagnostic)
+  })
+  const lookupFailure = await complete(id, session)
+  assert.equal(lookupFailure.status, 503)
+  assert.deepEqual(lookupFailure.body, { error: 'Could not verify upload metadata. Try again later.' })
+  assert.ok(!JSON.stringify(logError.mock.calls).includes(diagnostic))
+  assert.equal(sign.mock.calls.length, 0)
+  assert.equal(sendHead.mock.calls.length, 0)
+  assert.equal(await stores.files.countDocuments({ userId: session.userId }), 1)
+  assert.equal((await stores.files.findById(id)).status, 'pending')
 })
 
 test('limits URL requests per user and resets the count at the next window', async () => {
@@ -211,6 +279,27 @@ test('limits URL requests per user and resets the count at the next window', asy
 
   vi.setSystemTime(nextWindow)
   assert.equal((await upload(first)).status, 201)
+})
+
+test('enforces one issuance counter for simultaneous requests in a fresh window', async () => {
+  const session = await createSession()
+  const windowEnd = (Math.floor(Date.now() / windowMs) + 2) * windowMs
+  vi.setSystemTime(windowEnd - 60_000)
+
+  const responses = await Promise.all(
+    Array.from({ length: 12 }, () => upload(session).timeout({ deadline: 4_000 })),
+  )
+  const allowed = responses.filter(({ status }) => status === 201)
+  const blocked = responses.filter(({ status }) => status === 429)
+  assert.equal(allowed.length, 10)
+  assert.equal(blocked.length, 2)
+  assert.ok(blocked.every(({ headers }) => headers['retry-after'] === '60'))
+  assert.equal(sign.mock.calls.length, 10)
+  const saved = await stores.files.find({ userId: session.userId }).lean()
+  assert.equal(saved.length, 10)
+  assert.equal(new Set(saved.map(({ objectKey }) => objectKey)).size, 10)
+  const counter = await stores.attempts.findOne({ _id: 'file-upload:' + session.userId + ':' + windowEnd })
+  assert.equal(counter.count, 12)
 })
 
 test('checks auth, origin, route ID, request fields and ownership before issuing HEAD', async () => {
@@ -318,22 +407,25 @@ test('leaves pending uploads retryable after S3 errors or an update failure', as
     assert.equal((await stores.files.findById(id)).status, 'pending')
   }
 
-  const updateOne = stores.files.updateOne.bind(stores.files)
-  vi.spyOn(stores.files, 'updateOne')
-    .mockRejectedValueOnce(new Error('Private database diagnostic'))
-    .mockImplementationOnce(async (...args) => {
-      await updateOne(...args)
-      throw new Error('Update response was lost')
-    })
+  vi.spyOn(stores.files, 'updateOne').mockRejectedValueOnce(new Error('Private database diagnostic'))
   const databaseFailure = await complete(id, session)
   assert.equal(databaseFailure.status, 503)
   assert.deepEqual(databaseFailure.body, { error: 'Could not record upload confirmation. Try again later.' })
   assert.equal((await stores.files.findById(id)).status, 'pending')
+  assert.equal((await storage(session.userId)).reservedStorage, metadata.size)
+  const transaction = stores.connection.transaction.bind(stores.connection)
+  vi.spyOn(stores.connection, 'transaction').mockImplementationOnce(async (...args) => {
+    await transaction(...args)
+    throw new Error('Commit response was lost')
+  })
   const ambiguous = await complete(id, session)
   assert.equal(ambiguous.status, 503)
   assert.equal((await stores.files.findById(id)).status, 'uploaded')
   assert.equal((await complete(id, session)).status, 200)
   assert.equal(sendHead.mock.calls.length, 4)
+  assert.deepEqual(await storage(session.userId), {
+    storageLimit: 1024 ** 3, reservedStorage: 0, usedStorage: metadata.size,
+  })
 })
 
 test('concurrent confirmation requests return the same success with one status transition', async () => {
@@ -362,6 +454,104 @@ test('concurrent confirmation requests return the same success with one status t
   }
   assert.deepEqual(changes.sort(), [0, 1])
   assert.equal((await stores.files.findById(id)).status, 'uploaded')
+  assert.equal((await storage(session.userId)).usedStorage, metadata.size)
+  assert.equal((await storage(session.userId)).reservedStorage, 0)
+})
+
+test('reserves quota atomically across concurrent upload requests and permits an exact fit', async () => {
+  const session = await createSession()
+  const limit = metadata.size * 2
+  await stores.users.updateOne({ _id: session.userId }, { $set: { storageLimit: limit } })
+  const responses = await Promise.all(Array.from({ length: 6 }, () => upload(session)))
+  assert.deepEqual(responses.map(({ status }) => status).sort(), [201, 201, 409, 409, 409, 409])
+  assert.equal(sign.mock.calls.length, 2)
+  assert.equal(await stores.files.countDocuments({ userId: session.userId }), 2)
+  assert.deepEqual(await storage(session.userId), { storageLimit: limit, usedStorage: 0, reservedStorage: limit })
+})
+
+test('keeps space reserved until cancellation disables the key, then reuses the free space once', async () => {
+  const session = await createSession()
+  const other = await createSession()
+  const file = await createPendingFile(session)
+  const id = String(file._id)
+  await stores.users.updateOne({ _id: session.userId }, { $set: { storageLimit: file.size } })
+  const cancel = (account) => api.post('/api/files/' + id + '/cancel')
+    .set('Origin', origin).set('Cookie', account.cookie)
+  assert.equal((await cancel(other)).status, 404)
+  assert.equal((await cancel(session)).status, 202)
+  assert.equal((await cancel(session)).status, 202)
+  assert.equal((await complete(id, session)).status, 409)
+  assert.equal((await upload(session)).status, 409)
+
+  const sealFile = vi.fn().mockRejectedValueOnce(new Error('Temporary S3 failure')).mockResolvedValue(undefined)
+  const cleanup = () => processStorageCleanup({ ...stores, fileId: id, s3: { sealFile } })
+  assert.equal((await cleanup()).status, 'deferred')
+  assert.equal((await storage(session.userId)).reservedStorage, file.size)
+  vi.setSystemTime(Date.now() + 61_000)
+  const results = await Promise.all([cleanup(), cleanup()])
+  assert.deepEqual(results.map((result) => result?.status ?? 'idle').sort(), ['idle', 'released'])
+  assert.equal(sealFile.mock.calls.length, 2)
+  assert.equal(await cleanup(), null)
+  assert.equal((await storage(session.userId)).reservedStorage, 0)
+  assert.equal((await cancel(session)).status, 204)
+  assert.equal((await upload(session)).status, 201)
+})
+
+test('keeps confirmed bytes charged until deletion settles, then lets the owner reuse space', async () => {
+  const session = await createSession()
+  const other = await createSession()
+  const file = await createPendingFile(session)
+  const id = String(file._id)
+  await stores.users.updateOne({ _id: session.userId }, { $set: { storageLimit: file.size } })
+  assert.equal((await complete(id, session)).status, 200)
+  const remove = (account) => api.delete('/api/files/' + id).set('Origin', origin).set('Cookie', account.cookie)
+  assert.equal((await remove(other)).status, 404)
+  assert.equal((await remove(session)).status, 202)
+  assert.equal((await remove(session)).status, 202)
+  assert.equal((await upload(session)).status, 409)
+  assert.equal((await storage(session.userId)).usedStorage, file.size)
+
+  const sealFile = vi.fn().mockResolvedValue(undefined)
+  const cleanup = () => processStorageCleanup({ ...stores, fileId: id, s3: { sealFile } })
+  vi.spyOn(stores.users, 'updateOne').mockRejectedValueOnce(new Error('Quota write failed'))
+  assert.equal((await cleanup()).status, 'deferred')
+  assert.equal((await storage(session.userId)).usedStorage, file.size)
+  assert.equal((await stores.files.findById(id)).status, 'deleting')
+
+  vi.setSystemTime(Date.now() + 61_000)
+  assert.equal((await cleanup()).status, 'released')
+  assert.equal(await cleanup(), null)
+  assert.equal((await remove(session)).status, 204)
+  assert.equal((await storage(session.userId)).usedStorage, 0)
+  assert.equal((await upload(session)).status, 201)
+})
+
+test('reconciles expired reservations and holds the actual bytes of an invalid upload until cleanup', async () => {
+  const session = await createSession()
+  const invalid = await createPendingFile(session)
+  const expiring = await createPendingFile(session)
+  const actualSize = metadata.size + 1
+  sendHead.mockResolvedValueOnce({ ...objectMetadata, ContentLength: actualSize })
+  assert.equal((await complete(String(invalid._id), session)).status, 422)
+  assert.equal((await storage(session.userId)).reservedStorage, actualSize + expiring.size)
+
+  const sealFile = vi.fn().mockResolvedValue(undefined)
+  const cleanup = (file) => processStorageCleanup({ ...stores, fileId: String(file._id), s3: { sealFile } })
+  assert.equal(await cleanup(expiring), null)
+  assert.equal((await cleanup(invalid)).status, 'released')
+  assert.equal((await storage(session.userId)).reservedStorage, expiring.size)
+  vi.setSystemTime(expiring.confirmationDeadlineAt)
+  assert.equal((await cleanup(expiring)).status, 'released')
+  assert.equal((await stores.files.findById(expiring._id)).status, 'expired')
+  assert.equal((await storage(session.userId)).reservedStorage, 0)
+
+  vi.setSystemTime(Date.now() + 2 * 60 * 60 * 1000)
+  const inspectObject = vi.fn()
+  const legacy = await reconcileFileUpload({
+    files: stores.files, s3: { bucket, inspectObject }, fileId: String(invalid._id),
+  })
+  assert.equal(legacy.status, 'ineligible')
+  assert.equal(inspectObject.mock.calls.length, 0)
 })
 
 test('limits confirmations per user independently of URL issuance and resets at the next window', async () => {
