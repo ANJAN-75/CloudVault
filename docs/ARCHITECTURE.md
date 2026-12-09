@@ -74,11 +74,20 @@ Page → component → feature hook → feature API → central API client → b
 
 React Router owns navigation and protected page redirects. The browser sends authentication cookies with API requests, and the API makes authorization decisions. Use Vitest and React Testing Library for component behavior, form validation, protected routes, and key interactions.
 
+## Proposed authenticated file upload
+
+1. The protected upload page sends JSON metadata to Express. The file router reuses the auth service, session middleware, origin checks, and centralized error handler. The file service stores pending metadata using a file model on the existing Mongoose connection.
+2. The server-side adapter under `backend/src/integrations/aws/` signs a short-lived, create-only PUT for a server-generated key in the private bucket. It uses the configured bucket region and the AWS SDK default credential chain.
+3. The browser sends the file directly to S3 and displays transfer progress. It uses the application session only for application API calls.
+4. Express authorizes confirmation by file ID and owner, verifies S3 object metadata, and conditionally transitions the pending record to uploaded. Retrying confirmation can recover from an interrupted response or a transient database failure.
+
+The files feature lives in `backend/src/modules/file/` and `frontend/src/features/files/`. Live S3 dependencies are composed at server startup. HTTP integration tests inject a mock adapter. See the [backend design](features/file-upload/FILE_UPLOAD_DESIGN.md) and [frontend design](features/file-upload/FILE_UPLOAD_FRONTEND_DESIGN.md) for contracts, failure handling, and release checks.
+
 ## Phase 1 file events and notifications
 
 1. Express verifies the session and checks file ownership before issuing short-lived S3 permissions or allowing a file operation. MongoDB records the operation and owner before the S3 change, including enough information to resolve ownership after deletion.
 2. Upload and replacement write to a new S3 key. Rename copies the existing object to a new key, updates the file name, and preserves the file contents. After a successful replacement or rename, Express updates the file record and removes the old object. A user-requested deletion removes the active object and retains the operation record.
-3. Private S3 storage invokes Lambda on creation and removal events. Lambda correlates the event with the completed operation and ignores removals caused by replacement or rename cleanup. It retries transient failures and uses the operation ID to suppress duplicate notification publishes. CloudWatch surfaces persistent failures. [Amazon S3 event types and delivery](https://docs.aws.amazon.com/AmazonS3/latest/userguide/notification-how-to-event-types-and-destinations.html)
+3. Private S3 storage invokes Lambda on creation and removal events. An upload event can arrive before the client confirms the file. Lambda correlates the event with the completed operation before notifying and ignores removals caused by replacement or rename cleanup. It retries transient failures and uses the operation ID to suppress duplicate notification publishes. CloudWatch surfaces persistent failures. [Amazon S3 event types and delivery](https://docs.aws.amazon.com/AmazonS3/latest/userguide/notification-how-to-event-types-and-destinations.html)
 4. The approved Phase 1 flow looks up the owner's verified email and publishes to their private SNS topic once the subscription is confirmed. SNS sends the activity email. Pending confirmation does not block file operations. [Amazon SNS email subscriptions](https://docs.aws.amazon.com/sns/latest/dg/sns-email-notifications.html)
 
 SNS event distribution with SES email delivery is an approved stack capability. Adopting that flow for Phase 1 file notifications requires approval to revise the direct SNS email and subscription-confirmation requirements.

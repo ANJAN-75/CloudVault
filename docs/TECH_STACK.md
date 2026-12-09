@@ -15,6 +15,8 @@ This is the approved stack for implementation work. See the [requirements](REQUI
 | Zod | Validates untrusted input and environment configuration. |
 | Vitest | Runs backend unit and integration tests. |
 | Supertest | Exercises Express HTTP endpoints in tests. |
+| `@aws-sdk/client-s3` | Proposed for authenticated file uploads. Provides the server-side S3 client and PutObject and HeadObject commands. |
+| `@aws-sdk/s3-request-presigner` | Proposed for authenticated file uploads. Creates short-lived SigV4 presigned PUT URLs. |
 
 ## Frontend
 
@@ -48,3 +50,5 @@ This is the approved stack for implementation work. See the [requirements](REQUI
 ## Adoption
 
 The backend auth module uses ES modules, bcrypt, Zod, Vitest, and Supertest. The current frontend uses React and Vite with CSS, manual route selection, local form state, and a feature-local fetch wrapper. Adopt the remaining approved technologies when a task requires them and the implementation plan has been approved.
+
+The two proposed AWS SDK packages are scoped to the [file upload design](features/file-upload/FILE_UPLOAD_DESIGN.md). Installation and scoped frontend tooling adoption require approval of their implementation tasks.

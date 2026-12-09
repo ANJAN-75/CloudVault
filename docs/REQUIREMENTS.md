@@ -19,6 +19,15 @@
 - Keep cloud infrastructure cost-effective for expected usage.
 - Log service activity and monitor file-event processing and notification publishing failures.
 
+### Authenticated file upload increment
+
+- A user with a valid session can select one file, request upload permission, send the file directly to private S3, see transfer progress, and request confirmation. Express handles metadata and authorization. The browser sends the file body directly to S3.
+- Validate declared file name, MIME type, and byte size. Proposed initial limits allow 1 byte through 25 MiB and PDF, JPEG, PNG, and plain text. Apply request limits per authenticated user.
+- Derive the owner and object key on the server. Record pending metadata before issuing upload permission. Expire new permissions after five minutes or sooner if signing credentials expire.
+- Confirm only files owned by the session user. Verify the object and its expected size and MIME metadata before marking it uploaded. Support safe repeated confirmation and protect confirmed objects from replay or overwrite.
+- Handle expired links, failed transfers, and transient confirmation failures. Retain enough metadata to reconcile failed and abandoned attempts. Keep application credentials and signed URLs out of logs.
+- This increment covers new uploads and confirmation. File management and Phase 1 event notifications are delivered separately. See the [file upload design](features/file-upload/FILE_UPLOAD_DESIGN.md).
+
 ## Future features
 
 - Users can download files they own.
