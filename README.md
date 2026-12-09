@@ -45,6 +45,19 @@ The backend S3 integration uses `AWS_S3_BUCKET=cloudvault-storage-dev-2026` for 
 
 The storage adapter and file model are available for backend use. AWS settings are required by the storage config loader. Starting the auth-only API requires only the existing auth and MongoDB settings. Upload routes are planned in [file upload tasks](docs/features/file-upload/FILE_UPLOAD_TASKS.md).
 
+### Manual S3 smoke test
+
+After explicit approval for a live write, run these commands from the repository root. Set `AWS_S3_BUCKET` to `cloudvault-storage-dev-2026` and `AWS_REGION` to that bucket's actual region through the backend environment configuration. Use an approved identity with `s3:PutObject` and `s3:GetObject` access limited to `smoke-tests/*`.
+
+```sh
+cd backend
+node --env-file-if-exists=.env scripts/test-s3.js --execute
+```
+
+The script creates one small object at a fresh `smoke-tests/<uuid>.txt` key using a create-only PUT. It checks the size, content type, and test marker using HEAD and exits with a nonzero status on failure. It prints the exact key and the version ID when S3 returns one.
+
+The script leaves the object for manual cleanup. After separate approval to delete it, verify that the exact key is under `smoke-tests/` and that its `cloudvault-smoke-test-id` metadata matches the UUID in the key. Delete only that verified object. In a versioned bucket, target the exact version ID so cleanup removes that version. If PUT failed or its outcome is uncertain, verify the marker before authorizing any cleanup. [AWS object-version cleanup](https://docs.aws.amazon.com/AmazonS3/latest/userguide/DeletingObjectVersions.html)
+
 ## Auth tests
 
 The tests default to a local MongoDB replica set on `127.0.0.1:27017`. Set `TEST_MONGODB_URI` if your local replica set uses another address. For the setup above, run `$env:TEST_MONGODB_URI = 'mongodb://localhost:27018/?replicaSet=cloudvault-dev'` in PowerShell, or `export TEST_MONGODB_URI='mongodb://localhost:27018/?replicaSet=cloudvault-dev'` in a POSIX shell. From `backend`, run all cases in order or select a case by its number.
