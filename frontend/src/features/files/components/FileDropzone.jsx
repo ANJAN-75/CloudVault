@@ -1,9 +1,8 @@
 import { useRef, useState } from 'react'
 import { Button } from '../../../components/ui/button'
+import { acceptedFiles, maxFileSizeMiB } from '../schemas/file.schema'
 
-const accept = '.pdf,.jpg,.jpeg,.png,.txt,application/pdf,image/jpeg,image/png,text/plain'
-
-export default function FileDropzone({ disabled, hintId, errorId, onSelect }) {
+export default function FileDropzone({ disabled, hasSelection, hintId, errorId, onSelect }) {
   const input = useRef(null)
   const dragDepth = useRef(0)
   const [dragging, setDragging] = useState(false)
@@ -52,7 +51,7 @@ export default function FileDropzone({ disabled, hintId, errorId, onSelect }) {
       onDragOver={handleDragOver}
       onDrop={handleDrop}
     >
-      <input ref={input} type="file" accept={accept} disabled={disabled} onChange={handleChange} hidden />
+      <input ref={input} type="file" accept={acceptedFiles} disabled={disabled} onChange={handleChange} hidden />
       <p className="m-0 font-semibold text-vault-text">Drop a file here</p>
       <Button
         variant="outline"
@@ -60,9 +59,9 @@ export default function FileDropzone({ disabled, hintId, errorId, onSelect }) {
         aria-describedby={errorId ? `${hintId} ${errorId}` : hintId}
         onClick={() => input.current.click()}
       >
-        Choose file
+        {hasSelection ? 'Replace file' : 'Choose file'}
       </Button>
-      <p id={hintId} className="m-0 text-sm text-vault-muted">PDF, JPG, PNG or TXT. Up to 25 MiB.</p>
+      <p id={hintId} className="m-0 text-sm text-vault-muted">PDF, JPG, PNG or TXT. Up to {maxFileSizeMiB} MiB.</p>
     </div>
   )
 }
