@@ -39,6 +39,12 @@ Open `http://localhost:5173`. Register with a name, email, and password at `/reg
 
 Run `npm run lint` and `npm run build` from `frontend`. For production, set `NODE_ENV=production` and `APP_ORIGIN` to your public HTTPS origin. Route `/api` to Express and serve `index.html` for direct visits to frontend routes. If Express is behind a reverse proxy, set `TRUST_PROXY` to the trusted proxy address or subnet so the API can rate-limit by client IP.
 
+## File storage configuration
+
+The backend S3 integration uses `AWS_S3_BUCKET=cloudvault-storage-dev-2026` for local development and requires `AWS_REGION` to match that bucket's actual region. Configure AWS credentials through the SDK's default provider chain. The optional environment credential placeholders in `backend/.env.example` can stay blank when using a role or another provider. Use temporary credentials in production and keep real credentials outside version control.
+
+The storage adapter and file model are available for backend use. AWS settings are required by the storage config loader. Starting the auth-only API requires only the existing auth and MongoDB settings. Upload routes are planned in [file upload tasks](docs/features/file-upload/FILE_UPLOAD_TASKS.md).
+
 ## Auth tests
 
 The tests default to a local MongoDB replica set on `127.0.0.1:27017`. Set `TEST_MONGODB_URI` if your local replica set uses another address. For the setup above, run `$env:TEST_MONGODB_URI = 'mongodb://localhost:27018/?replicaSet=cloudvault-dev'` in PowerShell, or `export TEST_MONGODB_URI='mongodb://localhost:27018/?replicaSet=cloudvault-dev'` in a POSIX shell. From `backend`, run all cases in order or select a case by its number.
@@ -49,6 +55,8 @@ npm test -- -t "^01 "
 ```
 
 Vitest and Supertest exercise the Express app using a uniquely named local test database. The runner removes that database when it finishes and supplies its own app configuration.
+
+The same command also runs file storage tests. These use an isolated MongoDB database, fake S3 responses, and offline signing with disposable test credentials.
 
 Check the browser flow with the app running against a test database.
 

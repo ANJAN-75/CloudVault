@@ -15,14 +15,30 @@ const schema = z.object({
   NODE_ENV: z.string().optional(),
 })
 
-export function loadConfig(environment = process.env) {
+const s3Schema = z.object({
+  AWS_REGION: z.string().trim().regex(/^[a-z]{2}(?:-[a-z0-9]+)+-\d+$/),
+  AWS_S3_BUCKET: z.string().trim()
+    .regex(/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/)
+    .refine((value) => !value.includes('..') && !/^\d+\.\d+\.\d+\.\d+$/.test(value)),
+})
+
+function parseEnvironment(schema, environment) {
   const result = schema.safeParse(environment)
   if (!result.success) {
     const fields = result.error.issues.map(({ path }) => path.join('.'))
     throw new Error('Invalid or missing backend environment settings: ' + [...new Set(fields)].join(', '))
   }
 
-  const values = result.data
+  return result.data
+}
+
+export function loadS3Config(environment = process.env) {
+  const { AWS_REGION: region, AWS_S3_BUCKET: bucket } = parseEnvironment(s3Schema, environment)
+  return { region, bucket }
+}
+
+export function loadConfig(environment = process.env) {
+  const values = parseEnvironment(schema, environment)
   const origin = new URL(values.APP_ORIGIN).origin
   const secureCookies = values.NODE_ENV === 'production'
   if (secureCookies && !origin.startsWith('https://')) throw new Error('APP_ORIGIN must use HTTPS in production.')

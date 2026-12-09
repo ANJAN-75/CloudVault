@@ -1,0 +1,20 @@
+import { Schema } from 'mongoose'
+
+const fileSchema = new Schema({
+  userId: { type: Schema.Types.ObjectId, required: true, index: true },
+  originalName: { type: String, required: true, trim: true, maxlength: 255 },
+  objectKey: { type: String, required: true, unique: true },
+  mimeType: {
+    type: String,
+    required: true,
+    enum: ['application/pdf', 'image/jpeg', 'image/png', 'text/plain'],
+  },
+  size: { type: Number, required: true, min: 1, max: 25 * 1024 * 1024, validate: Number.isInteger },
+  status: { type: String, required: true, enum: ['pending', 'uploaded', 'failed'] },
+  uploadExpiresAt: { type: Date, required: true },
+  confirmationDeadlineAt: { type: Date, required: true },
+}, { collection: 'files', timestamps: true, versionKey: false })
+
+export function defineFile(connection) {
+  return connection.model('File', fileSchema)
+}
