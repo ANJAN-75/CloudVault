@@ -9,8 +9,11 @@ import { createS3Service } from '../src/integrations/aws/s3.service.js'
 
 const bucket = 'cloudvault-storage-dev-2026'
 const region = 'us-east-1'
-const upload = { key: 'users/test-user/' + randomUUID(), size: 2048, mimeType: 'application/pdf' }
+const userId = '507f1f77bcf86cd799439011'
+const upload = { userId, key: 'users/' + userId + '/' + randomUUID(), size: 2048, mimeType: 'application/pdf' }
 const expectedSignedHeaders = ['content-length', 'content-type', 'if-none-match']
+const mockUploadUrl = 'https://example.test/?X-Amz-Expires=300&X-Amz-SignedHeaders=' +
+  encodeURIComponent(expectedSignedHeaders.join(';'))
 
 test('validates S3 settings without requiring credential variables', () => {
   const config = loadS3Config({ AWS_REGION: ' ' + region, AWS_S3_BUCKET: bucket })
@@ -41,7 +44,6 @@ test('initializes the S3 client lazily and reuses it with the configured region'
 
 test('signs the assigned S3 key with conditional creation and exact metadata', async () => {
   const client = {}
-  const uploadUrl = 'https://example.test/?X-Amz-SignedHeaders=content-length%3Bcontent-type%3Bif-none-match'
   const s3 = createS3Service({
     client,
     bucket,
@@ -56,29 +58,77 @@ test('signs the assigned S3 key with conditional creation and exact metadata', a
         IfNoneMatch: '*',
       })
       assert.deepEqual(options, { expiresIn: 300, signableHeaders: new Set(expectedSignedHeaders) })
-      return uploadUrl
+      return mockUploadUrl
     },
   })
 
   assert.deepEqual(await s3.signUpload(upload), {
-    uploadUrl,
+    uploadUrl: mockUploadUrl,
     expiresIn: 300,
     headers: { 'Content-Type': upload.mimeType, 'If-None-Match': '*' },
   })
 })
 
-test('rejects a URL without all required signed headers and hides signer errors', async () => {
-  const missingHeader = createS3Service({
-    bucket,
-    sign: async () => 'https://example.test/?X-Amz-SignedHeaders=content-type%3Bif-none-match',
-  })
-  const failed = createS3Service({
-    bucket,
-    async sign() { throw new Error('Private signer diagnostic') },
-  })
-  for (const service of [missingHeader, failed]) {
-    await assert.rejects(service.signUpload(upload), { message: 'Could not sign the S3 upload.' })
+test('defaults to the configured bucket and reuses the shared S3 client', async () => {
+  vi.stubEnv('AWS_REGION', region)
+  vi.stubEnv('AWS_S3_BUCKET', bucket)
+  try {
+    const sign = vi.fn().mockResolvedValue(mockUploadUrl)
+    await createS3Service({ sign }).signUpload(upload)
+    const [client, command] = sign.mock.calls[0]
+    assert.equal(client, getS3Client())
+    assert.equal(command.input.Bucket, bucket)
+  } finally {
+    vi.unstubAllEnvs()
   }
+})
+
+test('rejects malformed keys, mismatched owners, and invalid metadata before signing', async () => {
+  const sign = vi.fn().mockResolvedValue(mockUploadUrl)
+  const s3 = createS3Service({ client: {}, bucket, sign })
+  for (const key of [
+    'smoke-tests/' + randomUUID(), 'users/' + userId + '/report.pdf',
+    'users/' + userId + '/../' + randomUUID(), upload.key + '\n',
+  ]) {
+    await assert.rejects(s3.signUpload({ ...upload, key }), { message: 'Invalid server-assigned upload key.' })
+  }
+  await assert.rejects(s3.signUpload({ ...upload, userId: '507f1f77bcf86cd799439012' }), {
+    message: 'Invalid server-assigned upload key.',
+  })
+  for (const size of [0, 1.5, '2048', 26_214_401]) {
+    await assert.rejects(s3.signUpload({ ...upload, size }), { message: 'Invalid upload size.' })
+  }
+  for (const mimeType of [undefined, 'application/pdf\n']) {
+    await assert.rejects(s3.signUpload({ ...upload, mimeType }), { message: 'Invalid upload content type.' })
+  }
+  assert.equal(sign.mock.calls.length, 0)
+
+  for (const size of [1, 26_214_400]) {
+    await s3.signUpload({ ...upload, size })
+  }
+  assert.deepEqual(sign.mock.calls.map(([, command]) => command.input.ContentLength), [1, 26_214_400])
+})
+
+test('fails closed on insecure URLs, incorrect expiry, and missing signed headers', async () => {
+  const sign = vi.fn()
+  const s3 = createS3Service({ client: {}, bucket, sign })
+  const incompleteUrls = expectedSignedHeaders.map((header) => {
+    const url = new URL(mockUploadUrl)
+    url.searchParams.set('X-Amz-SignedHeaders', expectedSignedHeaders.filter((name) => name !== header).join(';'))
+    return url.href
+  })
+  for (const url of [
+    'not a URL', mockUploadUrl.replace('https:', 'http:'), mockUploadUrl.replace('=300', '=900'), ...incompleteUrls,
+  ]) {
+    sign.mockResolvedValueOnce(url)
+    await assert.rejects(s3.signUpload(upload), { status: 503, message: 'Could not sign the S3 upload.' })
+  }
+})
+
+test('maps signer failures to a safe service-unavailable error', async () => {
+  const sign = vi.fn().mockRejectedValue(new Error('Private signer diagnostic'))
+  const s3 = createS3Service({ client: {}, bucket, sign })
+  await assert.rejects(s3.signUpload(upload), { status: 503, message: 'Could not sign the S3 upload.' })
 })
 
 test('generates a five-minute S3 URL with all required headers offline', async () => {
