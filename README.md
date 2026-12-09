@@ -6,7 +6,20 @@ CloudVault is a private file storage project. See the [Phase 1 requirements](doc
 
 React serves the authentication pages. Express handles email and password authentication and signs session JWTs. The browser sends the JWT in an HTTP-only cookie. Mongoose connects the API to MongoDB, which stores the token hash so logout can revoke the session.
 
-Use Node.js 22.12 or later and a running MongoDB instance. Copy `backend/.env.example` to `backend/.env`. Run `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"` twice to generate separate values for `JWT_SECRET` and `PASSWORD_PEPPER`. Set them in `backend/.env` and retain the password pepper across restarts and deployments because it is required to verify bcrypt passwords. For MongoDB Atlas, set `MONGODB_URI` and `MONGODB_DATABASE` in the same file. Restart Express after changing these settings. Start the API from the repository root.
+Use Node.js 22.12 or later and a MongoDB replica set or a sharded cluster. Login uses a transaction to replace sessions atomically. For local development, run these commands from a directory outside the repository.
+
+```sh
+mkdir cloudvault-mongo-data
+mongod --dbpath cloudvault-mongo-data --bind_ip 127.0.0.1 --port 27018 --replSet cloudvault-dev
+```
+
+From a second terminal, initialize the replica set once and wait for it to become primary before starting the API.
+
+```sh
+mongosh "mongodb://127.0.0.1:27018/?directConnection=true" --eval "rs.initiate({ _id: 'cloudvault-dev', members: [{ _id: 0, host: 'localhost:27018' }] })"
+```
+
+Copy `backend/.env.example` to `backend/.env`. For the local replica set above, set `MONGODB_URI=mongodb://localhost:27018/?replicaSet=cloudvault-dev`. For MongoDB Atlas, set `MONGODB_URI` and `MONGODB_DATABASE` for your cluster. Run `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"` twice to generate separate values for `JWT_SECRET` and `PASSWORD_PEPPER`. Set them in `backend/.env` and retain the password pepper across restarts and deployments because it is required to verify bcrypt passwords. Restart Express after changing these settings. Start the API from the repository root.
 
 ```sh
 cd backend
@@ -28,14 +41,14 @@ Run `npm run lint` and `npm run build` from `frontend`. For production, set `NOD
 
 ## Auth tests
 
-Start a local MongoDB instance on `127.0.0.1:27017`. From `backend`, run all cases in order or select a case by its number.
+The tests default to a local MongoDB replica set on `127.0.0.1:27017`. Set `TEST_MONGODB_URI` if your local replica set uses another address. For the setup above, run `$env:TEST_MONGODB_URI = 'mongodb://localhost:27018/?replicaSet=cloudvault-dev'` in PowerShell, or `export TEST_MONGODB_URI='mongodb://localhost:27018/?replicaSet=cloudvault-dev'` in a POSIX shell. From `backend`, run all cases in order or select a case by its number.
 
 ```sh
 npm test
 npm test -- -t "^01 "
 ```
 
-Vitest and Supertest exercise the Express app using a uniquely named local test database. The runner removes that database when it finishes. It uses a fixed local MongoDB address and supplies its own configuration.
+Vitest and Supertest exercise the Express app using a uniquely named local test database. The runner removes that database when it finishes and supplies its own app configuration.
 
 Check the browser flow with the app running against a test database.
 

@@ -7,7 +7,7 @@ import { createApp } from '../src/app.js'
 import { connectDatabase } from '../src/config/database.js'
 import { loadConfig } from '../src/config/env.js'
 
-const uri = 'mongodb://127.0.0.1:27017'
+const uri = process.env.TEST_MONGODB_URI ?? 'mongodb://127.0.0.1:27017'
 const databaseName = 'cloudvault_auth_test_' + randomUUID().replaceAll('-', '')
 const origin = 'https://cloudvault.test'
 const jwtSecret = randomBytes(32).toString('hex')
@@ -291,4 +291,28 @@ test('13 validates startup settings without including secrets in configuration e
   assert.throws(() => loadConfig({ ...environment, PORT: 'not-a-port' }), /PORT/)
   const { PORT: _port, ...defaults } = environment
   assert.equal(loadConfig(defaults).port, 3000)
+})
+
+test('14 keeps the current session when credentials are wrong or the replacement insert fails', async () => {
+  const ip = '192.0.2.14'
+  const account = await register(ip)
+  const loggedIn = await login(account, ip)
+  const cookie = loggedIn.headers.get('set-cookie').split(';')[0]
+  const user = await database.collection('users').findOne({ email: account.email })
+
+  const wrong = await request('login', { ip, cookie, body: { ...account, password: 'Wrong password' } })
+  assert.equal(wrong.status, 401)
+  assert.equal(wrong.headers.get('set-cookie'), null)
+  assert.equal((await request('session', { ip, cookie })).status, 200)
+
+  await database.command({ collMod: 'auth_sessions', validator: { userId: { $ne: user._id } } })
+  try {
+    const failed = await request('login', { ip, cookie, body: account })
+    assert.equal(failed.status, 500)
+    assert.equal(failed.headers.get('set-cookie'), null)
+    assert.equal((await request('session', { ip, cookie })).status, 200)
+    assert.equal(await database.collection('auth_sessions').countDocuments({ userId: user._id }), 1)
+  } finally {
+    await database.command({ collMod: 'auth_sessions', validator: {} })
+  }
 })

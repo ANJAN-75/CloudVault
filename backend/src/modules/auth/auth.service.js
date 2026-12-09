@@ -6,7 +6,7 @@ function publicUser(user) {
   return { id: String(user._id), email: user.email }
 }
 
-export function createAuthService({ users, sessions }, sessionTokens, passwordPepper) {
+export function createAuthService({ connection, users, sessions }, sessionTokens, passwordPepper) {
   async function register({ name, email, password }) {
     try {
       await users.create({ name, email, password: await hashPassword(password, passwordPepper) })
@@ -16,9 +16,9 @@ export function createAuthService({ users, sessions }, sessionTokens, passwordPe
     }
   }
 
-  async function revokeSession(cookieHeader) {
+  async function revokeSession(cookieHeader, options) {
     const session = sessionTokens.read(cookieHeader)
-    if (session) await sessions.deleteOne({ _id: session.hash })
+    if (session) await sessions.deleteOne({ _id: session.hash }, options)
   }
 
   async function login({ email, password }, cookieHeader) {
@@ -27,9 +27,13 @@ export function createAuthService({ users, sessions }, sessionTokens, passwordPe
       throw new HttpError(401, 'Email or password is incorrect.')
     }
 
-    await revokeSession(cookieHeader)
     const { token, expiresAt } = sessionTokens.issue(user._id)
-    await sessions.insertOne({ _id: sha256(token), userId: user._id, expiresAt })
+    const newSession = { _id: sha256(token), userId: user._id, expiresAt }
+
+    await connection.transaction(async (session) => {
+      await revokeSession(cookieHeader, { session })
+      await sessions.insertOne(newSession, { session })
+    })
 
     return { user: publicUser(user), token, expiresAt }
   }
