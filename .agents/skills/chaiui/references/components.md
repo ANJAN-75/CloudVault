@@ -14,9 +14,11 @@ APIs of the built items:
 - `Card`, `CardMedia`, `CardBody`, `CardTitle`, `CardText`, `CardFooter`.
 - `Chip tone` default | success | danger | special. `Badge variant` overlay | new | hot | rated (on images only).
 - `Level level="Easy|Medium|Hard"`, `LiveDot tone` live | special | success.
-- `Input`, `SearchInput` (needs `aria-label`), `Select` (native), `IconButton variant` boxed | ghost (needs `aria-label`).
-- `Segmented options={[{ value, label, 'aria-label'? }]} value onChange label`.
-- `Dialog open onClose title description role busy initialFocus` + `DialogActions`.
+- `Input`, `SearchInput` (needs `aria-label`), `NativeSelect` (the browser's own), `Select` + `SelectTrigger` / `SelectValue` / `SelectContent` / `SelectItem` (a styled list), `IconButton variant` boxed | ghost (needs `aria-label`).
+- `Segmented options={[{ value, label, 'aria-label'? }]} value onChange label`, or compose `ToggleGroup type="single|multiple"` + `ToggleGroupItem value`.
+- `Dialog open onOpenChange` + `DialogTrigger`, `DialogContent showClose`, `DialogHeader`, `DialogTitle`, `DialogDescription`, `DialogFooter`, `DialogClose`.
+- `AlertDialog` + `AlertDialogContent`, `AlertDialogTitle`, `AlertDialogDescription`, `AlertDialogFooter`, `AlertDialogCancel`, `AlertDialogAction tone`: for a choice that must be answered.
+- Every part on a primitive has a Base UI build: install `base-<name>` in place of `<name>`. Same classes, same exports; triggers take `render` where Radix takes `asChild`.
 - `ConfirmDialog open title confirmLabel cancelLabel tone typeToConfirm busy error onConfirm onCancel`.
 - `ToastProvider` + `useToast()(message, { tone, duration })`.
 - `ThemeProvider` (dark default, key `chaiui-theme`), `useTheme()`, `ThemeScript`, `ThemeSwitcher`, `Backdrop`.
@@ -37,7 +39,8 @@ APIs of the built items:
 - `AppBadges appStore googlePlay`, `Instructor name role photo photoAlt socials stats` (bio as children).
 - `Tabs` > `TabsList variant="line"|"segmented"` > `TabsTrigger`, `TabsContent`. `Accordion type collapsible` > `AccordionItem` > `AccordionTrigger` + `AccordionContent`.
 - `Table`, `TableHeader`, `TableBody`, `TableRow`, `TableHead`, `TableCell`. `Pagination page total href|onChange`. `Breadcrumbs items=[{ label, href? }]`.
-- `Tooltip` > `TooltipTrigger` + `TooltipContent`. `Popover` > `PopoverTrigger` + `PopoverContent`. `Drawer` > `DrawerTrigger` + `DrawerContent side title description`.
+- `Tooltip` > `TooltipTrigger` + `TooltipContent`. `Popover` > `PopoverTrigger` + `PopoverContent`. `Drawer` > `DrawerTrigger` + `DrawerContent side title description`. `Sheet` > `SheetTrigger` + `SheetContent side` > `SheetHeader` (`SheetTitle`, `SheetDescription`), `SheetBody`, `SheetFooter`.
+- `SidebarProvider` > `Sidebar side collapsible="icon"|"offcanvas"|"none"` (`SidebarHeader`, `SidebarContent` > `SidebarGroup` > `SidebarGroupLabel` + `SidebarMenu` > `SidebarMenuItem` > `SidebarMenuButton isActive tooltip`, `SidebarFooter`) + `SidebarInset` holding a `SidebarTrigger`. Put each row's name in a `span`. `useSidebar()` gives `state`, `isMobile`, `toggleSidebar`.
 - `Field label hint error aside` (wraps one control), `Fieldset legend`, `Textarea`, `RadioGroup options`, `CheckboxGroup options value onChange`, `InputOTP` > `InputOTPGroup` > `InputOTPSlot index`, `Combobox options value onChange label`.
 - `Alert tone="info"|"success"|"warning"|"danger" title`, `Skeleton`, `Spinner label`, `Progress value max`, `Separator orientation`, `Kbd`, `AvatarGroup people max`.
 - Auth: `SignInPage onSubmit onOAuth providers signUpHref forgotHref`, `SignUpPage onSubmit onOAuth termsHref privacyHref`, `ForgotPasswordPage onSubmit`. `onSubmit` returns nothing on success or a message to show. Build other auth screens from `auth-shell` (`AuthShell`, `Field`, `TextInput`, `PasswordInput`, `SubmitButton`, `FormError`, `OAuthButtons`, `useAuthSubmit`).
@@ -52,14 +55,20 @@ APIs of the built items:
 | `button` | solid / outline (asymmetric), soft, muted, ghost, danger | shipped |
 | `highlight` | the cream phrase | shipped |
 | `card`, `chip`, `badge`, `level`, `live-dot` | card and its labels | shipped |
-| `input`, `search-input`, `select`, `segmented`, `icon-button` | toolbar controls | shipped |
-| `dialog`, `confirm-dialog`, `toast`, `dropdown-menu` | overlays | shipped |
+| `input`, `search-input`, `select`, `native-select`, `toggle-group`, `icon-button` | toolbar controls | shipped |
+| `dialog`, `alert-dialog`, `toast`, `dropdown-menu` | overlays | shipped |
 | `avatar`, `switch`, `checkbox` | shadcn, restyled | shipped |
-| `animated-badge`, `logo`, `menu-toggle`, `shiny-text`, `fancy-arrow`, `tilt-card`, `card-swap`, `disclosure`, `media-frame`, `rotating-word`, `share-buttons` | primitives: the chaicode signatures | shipped |
+| `animated-badge`, `logo`, `menu-toggle`, `shiny-text`, `fancy-arrow`, `tilt-card`, `card-swap`, `collapsible`, `media-frame`, `rotating-word`, `share-buttons` | primitives: the chaicode signatures | shipped |
 | `tabs`, `accordion`, `table`, `pagination`, `breadcrumbs` | navigation and data | shipped |
 | `tooltip`, `popover`, `drawer` | overlays | shipped |
+| `sheet`, `sidebar` | a panel from an edge with your own header, body and footer; the side of an app, folding to icons and becoming a sheet on phones | shipped |
 | `field`, `textarea`, `radio-group`, `checkbox-group`, `input-otp`, `combobox` | forms | shipped |
 | `alert`, `skeleton`, `spinner`, `progress` | feedback (progress is neutral, never orange) | shipped |
+| `slider`, `star-rating` | a neutral track for one value or a range; stars to pick or show a rating | shipped |
+| `button-group`, `stat-card` | plain buttons joined edge to edge; one number with its title on the warm card | shipped |
+| `calendar`, `date-picker-input`, `time-picker-input` | a month grid with arrow keys and no date library; a date field whose value is `YYYY-MM-DD`; the browser's time field in the input's dress | shipped |
+| `app-shell` | the frame for a signed-in app: sidebar of grouped pages that folds to icons, header with breadcrumb, sheet on phones. Optional `search` (a search row), `secondary` (quiet links at the foot) and `user` (the account with a menu). Built on `sidebar`. Marketing pages use `page-shell` | shipped |
+| `data-table` | a table for a list: plain `columns` and `rows`, headings you press to sort (`onSortChange`), skeleton rows, `onLoadMore` as you scroll. No table library; you fetch, it draws | shipped |
 | `separator`, `kbd`, `avatar-group` | small pieces | shipped |
 
 **Components** (`registry:block`). Reach for these before hand-rolling a page:

@@ -1,0 +1,16 @@
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) source("../..");
+
+@theme {
+  --color-vault-ink: #151412;
+  --color-vault-panel: #141311;
+  --color-vault-raised: #231f1a;
+  --color-vault-line: #716250;
+  --color-vault-text: #f5f3ef;
+  --color-vault-muted: #bcb4aa;
+  --color-vault-cream: #f5dfbc;
+  --color-vault-white: #fff6e9;
+  --color-vault-error: #fca5a5;
+  --color-vault-success: #bbdfbd;
+}

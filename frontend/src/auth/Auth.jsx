@@ -3,9 +3,15 @@ import AccountPage from './pages/AccountPage'
 import LoginPage from './pages/LoginPage'
 import LogoutPage from './pages/LogoutPage'
 import RegisterPage from './pages/RegisterPage'
+import UploadPage from '../features/files/pages/UploadPage'
 import './auth.css'
 
-const pages = { '/login': LoginPage, '/register': RegisterPage, '/logout': LogoutPage }
+const pages = {
+  '/login': LoginPage,
+  '/register': RegisterPage,
+  '/logout': LogoutPage,
+  '/files/upload': UploadPage,
+}
 
 export default function Auth() {
   const path = window.location.pathname.replace(/\/$/, '')

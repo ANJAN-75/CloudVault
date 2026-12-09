@@ -13,6 +13,13 @@ The live docs at https://ui.chaicode.com show every component in dark and
 light with its code, and https://ui.chaicode.com/llms.txt lists them all.
 When a detail is not covered here, read those, never guess from a screenshot.
 
+## Radix or Base UI
+
+The parts are built on Radix. Some also have a Base UI build with the same look, installed
+as `@chaiui/base-<name>` (for example `@chaiui/base-tabs`). If the project already uses Base UI
+(`@base-ui/react` in package.json, or a shadcn `base-*` style), install the `base-` one where
+it exists; triggers there take `render`, not `asChild`. Otherwise use the plain name.
+
 ## First, decide how to apply it
 
 1. **Is `@chaiui` published?** Yes, at ui.chaicode.com. Check
