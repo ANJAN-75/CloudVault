@@ -1,4 +1,7 @@
 import { useState } from 'react'
+import { Button } from '../../components/ui/button'
+import { Input } from '../../components/ui/input'
+import { StatusMessage } from '../../components/ui/status-message'
 import { authRequest } from '../authApi'
 
 export default function CredentialsForm({ registration = false }) {
@@ -17,7 +20,7 @@ export default function CredentialsForm({ registration = false }) {
 
     try {
       await authRequest(registration ? 'register' : 'login', { body })
-      window.location.replace(registration ? '/login?registered=1' : '/')
+      window.location.replace(registration ? '/login?registered=1' : '/account')
     } catch (error) {
       setError(error.message)
       setSubmitting(false)
@@ -27,43 +30,46 @@ export default function CredentialsForm({ registration = false }) {
   return (
     <form className="auth-form" onSubmit={handleSubmit}>
       {registration && (
-        <>
+        <div className="auth-field">
           <label htmlFor="name">Name</label>
-          <input id="name" name="name" autoComplete="name" maxLength={100} required />
-        </>
+          <Input id="name" name="name" autoComplete="name" maxLength={100} required />
+        </div>
       )}
-      <label htmlFor="email">Email address</label>
-      <input id="email" name="email" type="email" autoComplete="email" maxLength={254} required />
-      <label htmlFor="password">Password</label>
-      <div className="password-field">
-        <input
-          id="password"
-          name="password"
-          type={showPassword ? 'text' : 'password'}
-          autoComplete={registration ? 'new-password' : 'current-password'}
-          aria-describedby={registration ? 'password-help' : undefined}
-          autoCapitalize="none"
-          spellCheck={false}
-          minLength={registration ? 15 : undefined}
-          maxLength={128}
-          required
-        />
-        <button
-          className="password-toggle"
-          type="button"
-          aria-controls="password"
-          aria-label={showPassword ? 'Hide password' : 'Show password'}
-          onClick={() => setShowPassword((visible) => !visible)}
-        >
-          {showPassword ? 'Hide' : 'Show'}
-        </button>
+      <div className="auth-field">
+        <label htmlFor="email">Email address</label>
+        <Input id="email" name="email" type="email" autoComplete="email" maxLength={254} required />
       </div>
-      {registration && <small id="password-help">Use at least 15 characters.</small>}
-      {error && <p className="auth-error" role="alert">{error}</p>}
-      <button className="action-button" type="submit" disabled={submitting}>
+      <div className="auth-field">
+        <label htmlFor="password">Password</label>
+        <div className="auth-password">
+          <Input
+            id="password"
+            name="password"
+            type={showPassword ? 'text' : 'password'}
+            autoComplete={registration ? 'new-password' : 'current-password'}
+            aria-describedby={registration ? 'password-help' : undefined}
+            autoCapitalize="none"
+            spellCheck={false}
+            minLength={registration ? 15 : undefined}
+            maxLength={128}
+            required
+          />
+          <Button
+            className="min-h-11"
+            variant="outline"
+            aria-controls="password"
+            aria-label={showPassword ? 'Hide password' : 'Show password'}
+            onClick={() => setShowPassword((visible) => !visible)}
+          >
+            {showPassword ? 'Hide' : 'Show'}
+          </Button>
+        </div>
+        {registration && <small id="password-help">Use at least 15 characters.</small>}
+      </div>
+      <StatusMessage tone="error">{error}</StatusMessage>
+      <Button className="min-h-11" variant="solid" type="submit" disabled={submitting}>
         {submitting ? (registration ? 'Creating account…' : 'Logging in…') : action}
-        <span aria-hidden="true">↗</span>
-      </button>
+      </Button>
     </form>
   )
 }

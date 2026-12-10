@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { UploadCloud } from 'lucide-react'
 import { Button } from '../../../components/ui/button'
 import { acceptedFiles, maxFileSizeMiB } from '../schemas/file.schema'
 
@@ -44,7 +45,7 @@ export default function FileDropzone({ disabled, hasSelection, hintId, errorId, 
 
   return (
     <div
-      className="grid min-w-0 justify-items-center gap-3 rounded-lg border border-dashed border-vault-line bg-vault-raised/45 px-4 py-7 text-center transition-colors data-[dragging=true]:border-vault-cream data-[dragging=true]:bg-vault-raised sm:px-8 sm:py-9"
+      className="upload-dropzone grid min-w-0 justify-items-center gap-3 px-4 py-7 text-center sm:px-8 sm:py-9"
       data-dragging={dragging && !disabled}
       onDragEnter={handleDragEnter}
       onDragLeave={handleDragLeave}
@@ -52,8 +53,10 @@ export default function FileDropzone({ disabled, hasSelection, hintId, errorId, 
       onDrop={handleDrop}
     >
       <input ref={input} type="file" accept={acceptedFiles} disabled={disabled} onChange={handleChange} hidden />
-      <p className="m-0 font-semibold text-vault-text">Drop a file here</p>
+      <UploadCloud size={28} className="text-vault-blue" aria-hidden="true" />
+      <p className="m-0 font-semibold">Drop a file here</p>
       <Button
+        className="min-h-11"
         variant="outline"
         disabled={disabled}
         aria-describedby={errorId ? `${hintId} ${errorId}` : hintId}

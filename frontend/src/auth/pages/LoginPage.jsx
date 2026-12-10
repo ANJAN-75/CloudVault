@@ -1,15 +1,17 @@
+import { Card } from '../../components/ui/card'
+import { StatusMessage } from '../../components/ui/status-message'
 import CredentialsForm from '../components/CredentialsForm'
 
 export default function LoginPage() {
   const query = new URLSearchParams(window.location.search)
 
   return (
-    <section className="account-card">
+    <Card as="section" className="auth-card">
       <h1>Log in</h1>
-      {query.has('registered') && <p role="status">Account created. Log in to continue.</p>}
-      {query.has('loggedOut') && <p role="status">You are logged out.</p>}
+      {query.has('registered') && <StatusMessage tone="success">Account created. Log in to continue.</StatusMessage>}
+      {query.has('loggedOut') && <StatusMessage>You are logged out.</StatusMessage>}
       <CredentialsForm />
-      <p>New to CloudVault? <a href="/register">Create an account</a></p>
-    </section>
+      <p className="auth-footer">New to CloudVault? <a href="/register">Create an account</a></p>
+    </Card>
   )
 }

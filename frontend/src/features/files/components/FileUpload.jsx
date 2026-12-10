@@ -1,7 +1,9 @@
 import { useEffect, useId } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { FileText } from 'lucide-react'
 import { Button } from '../../../components/ui/button'
+import { StatusMessage } from '../../../components/ui/status-message'
 import { useFileUpload } from '../hooks/useFileUpload'
 import { fileSelectionSchema } from '../schemas/file.schema'
 import FileDropzone from './FileDropzone'
@@ -52,12 +54,15 @@ export default function FileUpload() {
         errorId={error ? errorId : undefined}
         onSelect={select}
       />
-      <p id={errorId} role="alert" className="m-0 text-sm text-vault-error empty:sr-only">{error}</p>
+      <StatusMessage id={errorId} tone="error">{error}</StatusMessage>
       {file && (
-        <dl className="m-0 flex min-w-0 flex-col gap-1 rounded-md border border-solid border-vault-line/60 px-4 py-3 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
+        <dl className="upload-file-row m-0 flex min-w-0 flex-wrap items-center justify-between gap-2 px-4 py-3">
           <div className="min-w-0">
             <dt className="sr-only">Selected file</dt>
-            <dd className="m-0 font-semibold wrap-anywhere">{file.name}</dd>
+            <dd className="m-0 flex items-center gap-2 font-semibold">
+              <FileText size={18} className="shrink-0 text-vault-blue" aria-hidden="true" />
+              <span className="min-w-0 wrap-anywhere">{file.name}</span>
+            </dd>
           </div>
           <div className="shrink-0">
             <dt className="sr-only">File size</dt>
@@ -68,16 +73,16 @@ export default function FileUpload() {
       <UploadProgress upload={upload} />
       <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
         {locked ? (
-          <Button variant="outline" onClick={cancel} disabled={upload.cancelling || upload.phase === 'verifying'}>
+          <Button className="min-h-11" variant="outline" onClick={cancel} disabled={upload.cancelling || upload.phase === 'verifying'}>
             {upload.cancelFailed ? 'Retry cancellation' : 'Cancel upload'}
           </Button>
         ) : (
-          <Button variant="outline" onClick={clearSelection} disabled={!file}>Remove file</Button>
+          <Button className="min-h-11" variant="outline" onClick={clearSelection} disabled={!file}>Remove file</Button>
         )}
         {upload.canRetry ? (
-          <Button onClick={retryConfirmation} disabled={upload.cancelling || Boolean(upload.retryAt)}>Retry confirmation</Button>
+          <Button className="min-h-11" variant="solid" onClick={retryConfirmation} disabled={upload.cancelling || Boolean(upload.retryAt)}>Retry confirmation</Button>
         ) : (
-          <Button type="submit" disabled={!file || locked || upload.phase === 'success'}>Upload file</Button>
+          <Button className="min-h-11" variant="solid" type="submit" disabled={!file || locked || upload.phase === 'success'}>Upload file</Button>
         )}
       </div>
     </form>

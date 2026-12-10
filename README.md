@@ -35,7 +35,7 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:5173`. Register with a name, email, and password at `/register`. Log in at `/login` and confirm logout at `/logout`. The account page at `/` requires a valid session. Email ownership verification remains a Phase 1 requirement before enabling file notifications.
+Open `http://localhost:5173` for the public landing page. Register with a name, email, and password at `/register`. Log in at `/login` to open the protected account page at `/account`, or confirm logout at `/logout`. Email ownership verification remains a Phase 1 requirement before enabling file notifications.
 
 Run `npm run lint` and `npm run build` from `frontend`. For production, set `NODE_ENV=production` and `APP_ORIGIN` to your public HTTPS origin. Route `/api` to Express and serve `index.html` for direct visits to frontend routes. If Express is behind a reverse proxy, set `TRUST_PROXY` to the trusted proxy address or subnet so the API can rate-limit by client IP.
 
@@ -108,7 +108,7 @@ Check the browser flow with the app running against a test database.
 1. Open `/register`. Check that Name, Email address, and Password are required.
 2. On `/register` and `/login`, type a password and select **Show**, then **Hide**. The value should stay the same and neither click should submit the form.
 3. Register a test account and check that the browser opens `/login`. Log in and check that the account page displays the email.
-4. Open `/logout` and confirm. The browser should return to `/login`, and revisiting `/` should send you back to login.
+4. Open `/logout` and confirm. The browser should return to `/login`, and revisiting `/account` should send you back to login. The landing page at `/` remains publicly accessible.
 
 ## Working with coding agents
 

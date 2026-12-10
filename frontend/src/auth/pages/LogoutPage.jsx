@@ -1,4 +1,7 @@
 import { useState } from 'react'
+import { Button } from '../../components/ui/button'
+import { Card } from '../../components/ui/card'
+import { StatusMessage } from '../../components/ui/status-message'
 import { authRequest } from '../authApi'
 
 export default function LogoutPage() {
@@ -19,16 +22,16 @@ export default function LogoutPage() {
   }
 
   return (
-    <section className="account-card">
+    <Card as="section" className="auth-card">
       <h1>Log out</h1>
-      <p>Do you want to end your current session?</p>
-      {error && <p className="auth-error" role="alert">{error}</p>}
-      <div className="account-actions">
-        <a href="/">Cancel</a>
-        <button className="action-button" type="button" disabled={submitting} onClick={handleLogout}>
-          {submitting ? 'Logging out…' : 'Log out'} <span aria-hidden="true">↗</span>
-        </button>
+      <p className="auth-copy">Do you want to end your current session?</p>
+      <StatusMessage tone="error">{error}</StatusMessage>
+      <div className="auth-actions">
+        <Button asChild variant="outline" className="min-h-11"><a href="/account">Cancel</a></Button>
+        <Button variant="solid" className="min-h-11" disabled={submitting} onClick={handleLogout}>
+          {submitting ? 'Logging out…' : 'Log out'}
+        </Button>
       </div>
-    </section>
+    </Card>
   )
 }

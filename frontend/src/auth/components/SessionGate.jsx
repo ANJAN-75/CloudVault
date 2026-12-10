@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { StatusMessage } from '../../components/ui/status-message'
 import { authRequest } from '../authApi'
 
 export default function SessionGate({ children, renderError }) {
@@ -25,8 +26,8 @@ export default function SessionGate({ children, renderError }) {
   }
 
   if (session?.error) {
-    return renderError ? renderError(session.error, retry) : <p role="alert">{session.error}</p>
+    return renderError ? renderError(session.error, retry) : <StatusMessage tone="error">{session.error}</StatusMessage>
   }
-  if (!session?.user) return <p role="status">Checking your session…</p>
+  if (!session?.user) return <StatusMessage busy>Checking your session…</StatusMessage>
   return children(session.user)
 }

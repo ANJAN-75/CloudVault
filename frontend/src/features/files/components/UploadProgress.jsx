@@ -1,5 +1,6 @@
 import { useId } from 'react'
 import { Progress } from '../../../components/ui/progress'
+import { StatusMessage } from '../../../components/ui/status-message'
 
 const statusText = {
   requesting: 'Requesting upload permission…',
@@ -12,18 +13,19 @@ const statusText = {
 export default function UploadProgress({ upload: { phase, percent, message, cancelling } }) {
   const statusId = useId()
   const status = cancelling ? 'Cancelling upload…' : statusText[phase]
+  const busy = cancelling || phase === 'requesting' || phase === 'verifying'
 
   return (
-    <div className={status || message ? undefined : 'contents'}>
-      <p id={statusId} role="status" className="m-0 text-sm text-vault-muted empty:sr-only data-[complete=true]:text-vault-success" data-complete={phase === 'success'}>{status}</p>
-      <p role="alert" className="m-0 text-sm text-vault-error empty:sr-only">{message}</p>
+    <div className={status || message ? 'upload-file-row grid gap-2 px-4 py-3' : 'contents'}>
+      <StatusMessage id={statusId} tone={phase === 'success' ? 'success' : 'info'} busy={busy}>{status}</StatusMessage>
+      <StatusMessage tone="error">{message}</StatusMessage>
       {phase === 'uploading' && !cancelling && (
-        <div className="mt-2 flex items-center gap-3">
+        <div className="flex items-center gap-3">
           <Progress value={percent} aria-labelledby={statusId} />
-          <span aria-hidden="true" className="min-w-10 text-right text-sm text-vault-muted tabular-nums">{percent}%</span>
+          <span aria-hidden="true" className="min-w-10 text-right text-sm text-vault-blue tabular-nums">{percent}%</span>
         </div>
       )}
-      {phase === 'verifying' && <Progress value={null} aria-labelledby={statusId} className="mt-2" />}
+      {phase === 'verifying' && <Progress value={null} aria-labelledby={statusId} />}
     </div>
   )
 }

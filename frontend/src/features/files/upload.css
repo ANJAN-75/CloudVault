@@ -1,16 +1,37 @@
-@layer theme, base, components, utilities;
-@import "tailwindcss/theme.css" layer(theme);
-@import "tailwindcss/utilities.css" layer(utilities) source("../..");
+.upload-panel-header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1rem clamp(1rem, 4vw, 1.5rem);
+  border-bottom: 1px solid var(--vault-line);
+}
 
-@theme {
-  --color-vault-ink: #151412;
-  --color-vault-panel: #141311;
-  --color-vault-raised: #231f1a;
-  --color-vault-line: #716250;
-  --color-vault-text: #f5f3ef;
-  --color-vault-muted: #bcb4aa;
-  --color-vault-cream: #f5dfbc;
-  --color-vault-white: #fff6e9;
-  --color-vault-error: #fca5a5;
-  --color-vault-success: #bbdfbd;
+.upload-panel-icon {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 2.3rem;
+  height: 2.3rem;
+  border: 1px solid var(--vault-line);
+  border-radius: var(--vault-control-radius);
+  background: var(--vault-drop);
+  color: var(--vault-blue);
+}
+
+.upload-dropzone {
+  border: 1px dashed var(--vault-drop-line);
+  border-radius: var(--vault-control-radius);
+  background: var(--vault-drop);
+  transition: border-color var(--vault-transition), background-color var(--vault-transition);
+}
+
+.upload-dropzone[data-dragging='true'] {
+  border-color: var(--vault-blue);
+  background: var(--vault-surface);
+}
+
+.upload-file-row {
+  border: 1px solid var(--vault-line);
+  border-radius: var(--vault-panel-radius);
+  background: var(--vault-surface);
 }

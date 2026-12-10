@@ -1,11 +1,10 @@
+import Wordmark from '../../components/Wordmark'
+
 export default function AuthLayout({ children }) {
   return (
-    <div className="auth-layout">
-      <header className="site-header">
-        <a className="wordmark" href="/">
-          <span className="brand-mark" aria-hidden="true">C</span>
-          CloudVault
-        </a>
+    <div className="auth-layout vault-grid">
+      <header className="auth-site-header">
+        <div><Wordmark /></div>
       </header>
       <main className="auth-content">{children}</main>
     </div>
