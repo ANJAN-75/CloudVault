@@ -1,5 +1,6 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { QueryClient } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import CredentialsForm from '../src/auth/components/CredentialsForm'
@@ -14,8 +15,16 @@ const firstFile = {
 }
 let fetchApi
 let replace
+const dialogMethods = {
+  showModal() { this.open = true },
+  close() { this.open = false },
+}
+const installedDialogMethods = Object.keys(dialogMethods).filter((name) => !HTMLDialogElement.prototype[name])
 
 beforeEach(() => {
+  for (const name of installedDialogMethods) {
+    Object.defineProperty(HTMLDialogElement.prototype, name, { configurable: true, value: dialogMethods[name] })
+  }
   fetchApi = vi.fn(async (path) => {
     if (path === '/api/files') return Response.json(emptyFiles)
     throw new Error(`Unexpected dashboard test request: ${path}`)
@@ -33,6 +42,8 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  for (const name of installedDialogMethods) delete HTMLDialogElement.prototype[name]
+  vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
 
@@ -119,6 +130,73 @@ it('shows a file list error and retries without affecting the account session', 
   await browser.click(screen.getByRole('button', { name: 'Retry file list' }))
   expect(await screen.findByText('No uploaded files yet.')).toBeTruthy()
   expect(fetchApi.mock.calls.map(([path]) => path)).toEqual(['/api/auth/session', '/api/files', '/api/files'])
+})
+
+async function openDeleteDialog(browser) {
+  fetchApi.mockResolvedValueOnce(Response.json({ user }))
+    .mockResolvedValueOnce(Response.json({ files: [firstFile], nextCursor: null }))
+  openAccount()
+  const trigger = await screen.findByRole('button', { name: `Delete ${firstFile.name}` })
+  await browser.click(trigger)
+  const dialog = screen.getByRole('alertdialog', { name: 'Delete file?' })
+  return { trigger, dialog }
+}
+
+it('shows the filename, focuses Cancel, and dismisses without deleting', async () => {
+  const browser = userEvent.setup()
+  const { trigger, dialog } = await openDeleteDialog(browser)
+
+  expect(within(dialog).getByText(firstFile.name)).toBeTruthy()
+  const cancel = within(dialog).getByRole('button', { name: 'Cancel' })
+  expect(document.activeElement).toBe(cancel)
+  await browser.click(cancel)
+
+  expect(screen.queryByRole('alertdialog')).toBeNull()
+  expect(document.activeElement).toBe(trigger)
+  expect(fetchApi.mock.calls.map(([path]) => path)).toEqual(['/api/auth/session', '/api/files'])
+})
+
+it.each([
+  [202, `Deletion requested for ${firstFile.name}. Storage cleanup is pending.`],
+  [204, `Deleted ${firstFile.name}.`],
+])('refreshes files and storage after deletion returns %s', async (status, message) => {
+  const invalidate = vi.spyOn(QueryClient.prototype, 'invalidateQueries')
+  const browser = userEvent.setup()
+  const { dialog } = await openDeleteDialog(browser)
+  let respond
+  fetchApi.mockReturnValueOnce(new Promise((resolve) => { respond = resolve }))
+  const confirm = within(dialog).getByRole('button', { name: 'Delete' })
+  await browser.click(confirm)
+  expect(confirm.disabled).toBe(true)
+  expect(within(dialog).getByText('Requesting deletion…')).toBeTruthy()
+  fireEvent.submit(confirm.form)
+  expect(fetchApi).toHaveBeenCalledTimes(3)
+  expect(fetchApi).toHaveBeenLastCalledWith(`/api/files/${firstFile.id}`, expect.objectContaining({ method: 'DELETE' }))
+  expect(invalidate).not.toHaveBeenCalled()
+
+  respond(new Response(null, { status }))
+  expect(await screen.findByText(message)).toBeTruthy()
+  expect(await screen.findByText('No uploaded files yet.')).toBeTruthy()
+  expect(screen.queryByText(firstFile.name)).toBeNull()
+  expect(fetchApi).toHaveBeenLastCalledWith('/api/files', expect.objectContaining({ method: 'GET' }))
+  expect(invalidate).toHaveBeenCalledExactlyOnceWith({ queryKey: ['storage', user.id], exact: true })
+})
+
+it('keeps failed deletions in the list and retries the same file from the dialog', async () => {
+  const browser = userEvent.setup()
+  const { dialog } = await openDeleteDialog(browser)
+  fetchApi.mockResolvedValueOnce(Response.json({ error: 'Could not schedule file cleanup.' }, { status: 503 }))
+    .mockResolvedValueOnce(new Response(null, { status: 204 }))
+  const confirm = within(dialog).getByRole('button', { name: 'Delete' })
+  await browser.click(confirm)
+
+  expect(await within(dialog).findByText('Could not schedule file cleanup.')).toBeTruthy()
+  expect(within(screen.getByRole('list', { name: 'Uploaded files' })).getByText(firstFile.name)).toBeTruthy()
+  expect(fetchApi).toHaveBeenCalledTimes(3)
+  await browser.click(confirm)
+
+  expect(await screen.findByText(`Deleted ${firstFile.name}.`)).toBeTruthy()
+  expect(fetchApi.mock.calls.slice(2).map(([path]) => path)).toEqual([`/api/files/${firstFile.id}`, `/api/files/${firstFile.id}`, '/api/files'])
 })
 
 it('lets the user retry a temporary session failure', async () => {

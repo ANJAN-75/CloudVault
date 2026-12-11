@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { authRequest } from '../src/auth/authApi.js'
-import { cancelUpload, completeUpload, requestUploadUrl } from '../src/features/files/api/file.api.js'
+import { cancelUpload, completeUpload, deleteFile, requestUploadUrl } from '../src/features/files/api/file.api.js'
 import { ApiError } from '../src/lib/apiClient.js'
 
 const fileId = '0123456789abcdef01234567'
@@ -97,6 +97,24 @@ test('cancels a known file with a bodyless POST and accepts both pending and com
   const [path, options] = fetch.mock.calls[0].arguments
   assert.equal(path, `/api/files/${fileId}/cancel`)
   assert.equal(options.method, 'POST')
+  assert.equal(options.body, undefined)
+  assert.equal(options.credentials, 'same-origin')
+  assert.equal(options.signal, signal)
+})
+
+test('deletes a known file with a same-origin bodyless DELETE and preserves cleanup status', async (context) => {
+  const replies = [202, 204, 200]
+  const fetch = context.mock.method(globalThis, 'fetch', async () => new Response(null, { status: replies.shift() }))
+  const signal = new AbortController().signal
+
+  assert.equal(await deleteFile(fileId, { signal }), 202)
+  assert.equal(await deleteFile(fileId), 204)
+  await assert.rejects(deleteFile(fileId), { message: 'Unexpected deletion response. Try deleting the file again.' })
+  await assert.rejects(deleteFile('..'), { status: 400 })
+  assert.equal(fetch.mock.callCount(), 3)
+  const [path, options] = fetch.mock.calls[0].arguments
+  assert.equal(path, `/api/files/${fileId}`)
+  assert.equal(options.method, 'DELETE')
   assert.equal(options.body, undefined)
   assert.equal(options.credentials, 'same-origin')
   assert.equal(options.signal, signal)

@@ -39,8 +39,8 @@ Approve and implement one task at a time. Review the diff and record verificatio
 | Dependencies | DASH-003, the existing DELETE endpoint, and the existing cleanup worker. |
 | Scope | Add a named confirmation dialog and wire the existing DELETE request. Refresh the list and distinguish queued cleanup from completion. |
 | Acceptance criteria | Cancel leaves the file unchanged. Confirm submits once. The UI reports `202` as queued and `204` as complete, removes the file from the uploaded list after refresh, and shows retryable errors where appropriate. |
-| Verification | Run existing backend deletion checks and frontend confirmation, status, retry, and keyboard checks. Run frontend lint and build. |
-| Completion status | Proposed, awaiting implementation approval. |
+| Verification | Passed 75 backend tests with isolated MongoDB and mocked S3, 53 frontend tests, lint, and production build. Chrome verified the dialog, Cancel focus, Escape dismissal, pending cleanup feedback, and list refresh at desktop and mobile widths. |
+| Completion status | Implemented and verified locally. Awaiting human review. |
 
 ## DASH-005 - Show storage totals
 

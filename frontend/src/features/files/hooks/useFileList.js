@@ -17,5 +17,12 @@ export function useFileList(userId) {
     return queryClient.resetQueries({ queryKey, exact: true })
   }
 
-  return { query, refreshFiles }
+  function refreshAfterDeletion() {
+    return Promise.all([
+      refreshFiles(),
+      queryClient.invalidateQueries({ queryKey: ['storage', userId], exact: true }),
+    ])
+  }
+
+  return { query, refreshFiles, refreshAfterDeletion }
 }

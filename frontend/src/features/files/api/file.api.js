@@ -29,13 +29,14 @@ const fileListSchema = z.object({
   nextCursor: z.string().min(1).nullable(),
 })
 
-async function fileRequest(path, { method = 'POST', body, signal, schema }) {
+async function fileRequest(path, { method = 'POST', body, signal, schema, returnStatus }) {
   let data
   try {
     data = await apiRequest(path, {
       method,
       body,
       signal,
+      returnStatus,
       expectJson: Boolean(schema),
       fallback: 'Unable to reach the file service. Please try again.',
     })
@@ -65,7 +66,8 @@ export function requestUploadUrl({ fileName, mimeType, size }, { signal } = {}) 
 
 function fileActionPath(fileId, action) {
   if (!fileIdSchema.safeParse(fileId).success) throw new ApiError('Enter a valid file ID.', { status: 400 })
-  return `/api/files/${fileId}/${action}`
+  const path = `/api/files/${fileId}`
+  return action ? `${path}/${action}` : path
 }
 
 export async function completeUpload(fileId, { signal } = {}) {
@@ -81,4 +83,12 @@ export async function completeUpload(fileId, { signal } = {}) {
 
 export async function cancelUpload(fileId, { signal } = {}) {
   return fileRequest(fileActionPath(fileId, 'cancel'), { signal })
+}
+
+export async function deleteFile(fileId, { signal } = {}) {
+  const status = await fileRequest(fileActionPath(fileId), { method: 'DELETE', signal, returnStatus: true })
+  if (status !== 202 && status !== 204) {
+    throw new ApiError('Unexpected deletion response. Try deleting the file again.')
+  }
+  return status
 }

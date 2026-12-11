@@ -29,7 +29,7 @@ export default function DashboardPage() {
 }
 
 function DashboardContent({ user }) {
-  const { query, refreshFiles } = useFileList(user.id)
+  const { query, refreshFiles, refreshAfterDeletion } = useFileList(user.id)
   const name = user.name?.trim()
   const firstName = name?.split(/\s+/u)[0]
 
@@ -60,7 +60,7 @@ function DashboardContent({ user }) {
             <p>Storage usage is coming soon.</p>
           </DashboardCard>
           <DashboardCard title="My files" icon={FolderClosed} className="col-span-full">
-            <FileList query={query} />
+            <FileList query={query} onDeleted={refreshAfterDeletion} />
           </DashboardCard>
         </div>
       </main>

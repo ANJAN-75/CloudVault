@@ -41,7 +41,7 @@ Run `npm run lint` and `npm run build` from `frontend`. For production, set `NOD
 
 To upload a file, sign in and use the **File upload** card on the dashboard, or open `/files/upload`. Choose or drop a single PDF, JPG, PNG, or TXT file up to 25 MiB. **Upload file** sends the raw file directly to S3 and displays progress. The page shows **Verifying upload** until the backend confirms the file. If verification fails temporarily, **Retry confirmation** checks the same file without transferring it again. **Cancel upload** stops an active transfer and requests cleanup when the application has a file ID. Run `npm test` from `frontend` for the Node regression tests and the Vitest/React Testing Library dashboard and upload suites. Both suites use mocked requests and run without AWS credentials.
 
-The dashboard's **My files** section shows your confirmed uploads, newest first by date added. The list refreshes when an upload is confirmed. Choose **Load more** to show the next page.
+The dashboard's **My files** section shows your confirmed uploads, newest first by date added. The list refreshes when an upload is confirmed. Choose **Load more** to show the next page. To remove a file, select its **Delete** button and confirm the filename. The file leaves the list once the backend accepts deletion. The dashboard reports when storage cleanup is still pending.
 
 ## File storage configuration
 

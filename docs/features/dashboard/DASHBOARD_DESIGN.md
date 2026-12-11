@@ -8,7 +8,7 @@ The dashboard gives signed-in users a read-only profile, access to the existing 
 
 - Use `/account` as the dashboard so the existing login redirect and upload and logout links continue to work. Keep the profile read-only, showing the stored name and email. Show a session check, a retryable error, or the existing redirect to login as appropriate.
 - Place the page and its profile and quota components under `frontend/src/features/dashboard/`. Keep file list and deletion components and API functions under `frontend/src/features/files/`. Embed the existing `FileUpload` inside the dashboard session gate. Keep `/files/upload` available as a direct entry point with a link back to the dashboard.
-- Use the landing page as the visual reference for the wordmark, typography, dark background, color tokens, spacing, borders, icons, and motion. Reuse the local ChaiUI-derived `Button`, `Card`, `Progress`, and feedback components. Use a responsive list and a load-more action for file metadata. Check the alert dialog registry item and its dependencies before adopting it for deletion. Retain the landing theme when adding components.
+- Use the landing page as the visual reference for the wordmark, typography, dark background, color tokens, spacing, borders, icons, and motion. Reuse the local ChaiUI-derived `Button`, `Card`, `Progress`, and feedback components. Use a responsive list and a load-more action for file metadata. The deletion confirmation uses a native modal dialog with those same controls and tokens.
 - Give the workspace one primary upload action. Keep the profile concise and the file list easy to scan. Use keyboard-accessible controls, readable layouts on narrow screens, and the existing reduced-motion rules.
 
 ### Upload confirmation
@@ -31,6 +31,8 @@ Filter MongoDB records by the session owner's ID and `uploaded` status. Sort new
 ### Deletion
 
 Show the filename in a confirmation dialog and focus Cancel first. Disable duplicate submissions while the request is active. Reuse the existing same-origin DELETE endpoint and preserve its HTTP status in the frontend. On `202`, show that cleanup is pending and refresh the list. On `204`, show completion and refresh the list. Keep network or API failures actionable in the dialog. If the result is uncertain, retry with the same file ID. A queued file leaves the uploaded list once the backend records it as `deleting`.
+
+An accepted deletion resets the file list and invalidates the `['storage', userId]` query on the dashboard's TanStack Query client. The storage view can use that client and query key when it is integrated. Until the worker finishes, a storage read can still report the deleted file's bytes as used.
 
 ### Storage summary
 

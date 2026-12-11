@@ -12,6 +12,7 @@ export async function apiRequest(path, {
   body,
   signal,
   expectJson = true,
+  returnStatus = false,
   fallback = 'Unable to reach the service. Please try again.',
 } = {}) {
   let response
@@ -31,6 +32,7 @@ export async function apiRequest(path, {
     throw new ApiError(fallback)
   }
 
+  if (response.ok && returnStatus) return response.status
   if (response.status === 204 || (response.ok && !expectJson)) return null
 
   let data
