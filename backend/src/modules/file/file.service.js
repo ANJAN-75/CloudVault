@@ -3,6 +3,7 @@ import { HttpError } from '../../utils/http-error.js'
 import { adjustStorage, logStorageFailure, quotaTransaction, reserveStorage } from './file.quota.js'
 
 const confirmationWindowMs = 24 * 60 * 60 * 1000
+const filePageSize = 20
 
 function confirmationResult(file) {
   if (!file || ['deleting', 'deleted'].includes(file.status)) throw new HttpError(404, 'File not found.')
@@ -16,6 +17,30 @@ function confirmationResult(file) {
 }
 
 export function createFileService({ connection, users, files, s3 }) {
+  async function listFiles(userId, cursor) {
+    const filter = { userId, status: 'uploaded' }
+    if (cursor) {
+      filter.$or = [
+        { createdAt: { $lt: cursor.createdAt } },
+        { createdAt: cursor.createdAt, _id: { $lt: cursor.id } },
+      ]
+    }
+
+    const records = await files.find(filter)
+      .select('_id originalName mimeType size createdAt')
+      .sort({ createdAt: -1, _id: -1 })
+      .limit(filePageSize + 1)
+      .lean()
+    const page = records.slice(0, filePageSize)
+    const last = page.at(-1)
+    return {
+      files: page.map(({ _id, originalName, mimeType, size, createdAt }) => ({
+        id: String(_id), name: originalName, mimeType, size, createdAt,
+      })),
+      nextCursor: records.length > filePageSize ? `${last.createdAt.toISOString()}~${last._id}` : null,
+    }
+  }
+
   async function requestUpload(userId, { fileName, mimeType, size }) {
     // SigV4 timestamps use whole seconds. Store the same deadline the signer uses.
     const signingDate = new Date(Math.floor(Date.now() / 1000) * 1000)
@@ -188,5 +213,5 @@ export function createFileService({ connection, users, files, s3 }) {
     throw new HttpError(409, cancellation ? 'This upload cannot be cancelled.' : 'This file cannot be deleted.')
   }
 
-  return { requestUpload, completeUpload, requestCleanup }
+  return { listFiles, requestUpload, completeUpload, requestCleanup }
 }

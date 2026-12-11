@@ -101,12 +101,14 @@ beforeEach(() => {
   unexpectedRequests = []
   backend = {
     session: vi.fn(async () => response(200, { user: { id: fileId, email: 'fixture@example.test' } })),
+    files: vi.fn(async () => response(200, { files: [], nextCursor: null })),
     permission: vi.fn(async () => response(201, { fileId, uploadUrl: s3Url, expiresIn: 299, headers })),
     complete: vi.fn(async () => response(200, { fileId, status: 'uploaded' })),
     cancel: vi.fn(async () => response(202)),
   }
   const routes = new Map([
     ['/api/auth/session', backend.session],
+    ['/api/files', backend.files],
     ['/api/files/upload-url', backend.permission],
     [`/api/files/${fileId}/complete`, backend.complete],
     [`/api/files/${fileId}/cancel`, backend.cancel],
@@ -128,7 +130,11 @@ afterEach(() => {
 })
 
 describe('dashboard upload integration', () => {
-  it('uploads from the dashboard and retries confirmation without retransferring', async () => {
+  it('refreshes the dashboard list after confirmation retry without retransferring', async () => {
+    backend.files.mockResolvedValueOnce(response(200, { files: [], nextCursor: null }))
+      .mockResolvedValueOnce(response(200, { files: [{
+        id: fileId, name: 'notes.txt', mimeType: 'text/plain', size: 8, createdAt: '2026-12-11T10:00:00.000Z',
+      }], nextCursor: null }))
     backend.complete.mockResolvedValueOnce(response(503, { error: 'Temporary error' }))
     const { user, progress, transfer } = await startTransfer(
       <MemoryRouter initialEntries={['/account']}><AppRoutes /></MemoryRouter>,
@@ -141,9 +147,12 @@ describe('dashboard upload integration', () => {
     act(() => transfer.reply(200))
     await screen.findByText(/Could not verify the upload/)
     expect(screen.queryByText('Upload complete.')).toBeNull()
+    expect(backend.files).toHaveBeenCalledOnce()
     await user.click(button('Retry confirmation'))
 
     expect(await screen.findByText('Upload complete.')).toBeTruthy()
+    expect(await screen.findByRole('list', { name: 'Uploaded files' })).toHaveProperty('textContent', expect.stringContaining('notes.txt'))
+    expect(backend.files).toHaveBeenCalledTimes(2)
     expect(backend.permission).toHaveBeenCalledOnce()
     expect(backend.complete).toHaveBeenCalledTimes(2)
     expect(transfers).toHaveLength(1)

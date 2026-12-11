@@ -30,11 +30,22 @@ export const uploadMetadataSchema = z.strictObject({
   error: 'File extension must match the declared MIME type.',
 })
 
-export const completeUploadParamsSchema = z.strictObject({
-  id: z.string().length(24).regex(/^[a-f0-9]{24}$/i),
-})
+const fileId = z.string().length(24).regex(/^[a-f0-9]{24}$/i)
+const fileCursor = z.templateLiteral([z.iso.datetime({ precision: 3 }), '~', fileId])
+const fileListQuery = z.strictObject({ cursor: fileCursor.optional() })
+
+export const completeUploadParamsSchema = z.strictObject({ id: fileId })
 
 export const completeUploadBodySchema = z.strictObject({}).default({})
+
+export function parseFileListCursor(query) {
+  const result = fileListQuery.safeParse(query)
+  if (!result.success) throw new HttpError(400, 'Enter a valid file list cursor.')
+  if (!result.data.cursor) return undefined
+
+  const [createdAt, id] = result.data.cursor.split('~')
+  return { createdAt: new Date(createdAt), id }
+}
 
 export function validateUploadMetadata(req, _res, next) {
   const result = uploadMetadataSchema.safeParse(req.body)

@@ -122,6 +122,73 @@ test('requires an authenticated session and the exact app origin', async () => {
   assert.equal(await stores.attempts.countDocuments({ _id: { $regex: '^file-upload:' + session.userId + ':' } }), 0)
 })
 
+test('lists only the session owner’s confirmed uploads and exposes only public fields', async () => {
+  assert.equal((await api.get('/api/files')).status, 401)
+  const owner = await createSession()
+  const other = await createSession()
+  const pending = await createPendingFile(owner)
+  const otherFile = await createPendingFile(other)
+  const failed = await createPendingFile(owner)
+  await stores.files.updateOne({ _id: failed._id }, { $set: { status: 'failed' } })
+  assert.equal((await complete(String(otherFile._id), other)).status, 200)
+
+  function listOwnerFiles() {
+    return api.get('/api/files').set('Cookie', owner.cookie)
+  }
+
+  assert.deepEqual((await listOwnerFiles()).body, { files: [], nextCursor: null })
+  assert.equal((await complete(String(pending._id), owner)).status, 200)
+  const headCalls = sendHead.mock.calls.length
+  const response = await listOwnerFiles()
+  assert.equal(response.status, 200)
+  assert.equal(response.headers['cache-control'], 'no-store')
+  assert.deepEqual(response.body, {
+    files: [{
+      id: String(pending._id), name: metadata.fileName, mimeType: metadata.mimeType,
+      size: metadata.size, createdAt: pending.createdAt.toISOString(),
+    }],
+    nextCursor: null,
+  })
+  assert.equal(sendHead.mock.calls.length, headCalls)
+
+  await stores.files.updateOne({ _id: pending._id }, { $set: { status: 'deleting' } })
+  assert.deepEqual((await listOwnerFiles()).body, { files: [], nextCursor: null })
+})
+
+test('limits file pages, sorts tied dates by ID, and rejects malformed queries', async () => {
+  const owner = await createSession()
+  const date = new Date('2026-12-10T10:00:00.000Z')
+  const records = await stores.files.insertMany(Array.from({ length: 23 }, (_, index) => ({
+    userId: owner.userId, originalName: `test-${index}.pdf`, mimeType: metadata.mimeType,
+    size: metadata.size, status: 'uploaded', objectKey: randomUUID(),
+    uploadExpiresAt: date, confirmationDeadlineAt: date,
+    createdAt: index === 0 ? new Date('2026-12-11T10:00:00.000Z') : date,
+  })))
+  const expected = [String(records[0]._id), ...records.slice(1).map(({ _id }) => String(_id)).sort().reverse()]
+
+  function listFiles() {
+    return api.get('/api/files').set('Cookie', owner.cookie)
+  }
+
+  const first = await listFiles()
+  assert.equal(first.status, 200)
+  assert.deepEqual(first.body.files.map(({ id }) => id), expected.slice(0, 20))
+  assert.equal(typeof first.body.nextCursor, 'string')
+  const second = await listFiles().query({ cursor: first.body.nextCursor })
+  assert.equal(second.status, 200)
+  assert.deepEqual(second.body.files.map(({ id }) => id), expected.slice(20))
+  assert.equal(second.body.nextCursor, null)
+
+  for (const query of [{ cursor: 'bad' }, { cursor: [first.body.nextCursor, first.body.nextCursor] }, { userId: owner.userId }]) {
+    const invalid = await listFiles().query(query)
+    assert.equal(invalid.status, 400)
+    assert.deepEqual(invalid.body, { error: 'Enter a valid file list cursor.' })
+  }
+  assert.equal(sendHead.mock.calls.length, 0)
+  const indexes = await stores.files.listIndexes()
+  assert.ok(indexes.some(({ key }) => JSON.stringify(key) === JSON.stringify({ userId: 1, status: 1, createdAt: -1, _id: -1 })))
+})
+
 test('rejects a revoked session on both file routes without contacting S3', async () => {
   const session = await createSession()
   const file = await createPendingFile(session)

@@ -8,25 +8,25 @@ The dashboard gives signed-in users a read-only profile, access to the existing 
 
 - Use `/account` as the dashboard so the existing login redirect and upload and logout links continue to work. Keep the profile read-only, showing the stored name and email. Show a session check, a retryable error, or the existing redirect to login as appropriate.
 - Place the page and its profile and quota components under `frontend/src/features/dashboard/`. Keep file list and deletion components and API functions under `frontend/src/features/files/`. Embed the existing `FileUpload` inside the dashboard session gate. Keep `/files/upload` available as a direct entry point with a link back to the dashboard.
-- Use the landing page as the visual reference for the wordmark, typography, dark background, color tokens, spacing, borders, icons, and motion. Reuse the local ChaiUI-derived `Button`, `Card`, `Progress`, and feedback components. The installed ChaiUI component reference lists `table`, `pagination`, and `alert-dialog`. Use a table and a load-more action for listing, and check the alert dialog registry item and its dependencies before adopting it. Retain the landing theme when adding components.
+- Use the landing page as the visual reference for the wordmark, typography, dark background, color tokens, spacing, borders, icons, and motion. Reuse the local ChaiUI-derived `Button`, `Card`, `Progress`, and feedback components. Use a responsive list and a load-more action for file metadata. Check the alert dialog registry item and its dependencies before adopting it for deletion. Retain the landing theme when adding components.
 - Give the workspace one primary upload action. Keep the profile concise and the file list easy to scan. Use keyboard-accessible controls, readable layouts on narrow screens, and the existing reduced-motion rules.
 
 ### Upload confirmation
 
-The dashboard and the standalone upload page share the file form and upload lifecycle. The optional `FileUpload` prop `onUploadConfirmed(fileId)` runs once per confirmed upload after the backend verifies it, including confirmation after a retry. When file listing and storage data are integrated, their host can use this callback to refresh both views.
+The dashboard and the standalone upload page share the file form and upload lifecycle. The optional `FileUpload` prop `onUploadConfirmed(fileId)` runs once per confirmed upload after the backend verifies it, including confirmation after a retry. The dashboard uses it to reload the first page of My files. The same callback can refresh storage when that view is integrated.
 
 ## API contracts
 
 | Method and path | Contract | Status |
 | --- | --- | --- |
 | `GET /api/auth/session` | Returns `user.id`, `user.email`, and the stored `user.name` for the dashboard. The login response continues to return the ID and email. | Implemented in DASH-001. |
-| `GET /api/files` | Return `{ files, nextCursor }` for the signed-in owner. Each file includes `id`, `name`, `mimeType`, `size`, and `createdAt`. The cursor is `null` on the last page. | Proposed. |
+| `GET /api/files` | Returns `{ files, nextCursor }` for the signed-in owner. Each file includes `id`, `name`, `mimeType`, `size`, and `createdAt`. Send the returned value as `cursor` for the next page. `nextCursor` is `null` on the last page. | Implemented in DASH-003. |
 | `DELETE /api/files/:id` | `202` means deletion was accepted and cleanup is pending. `204` means cleanup has finished. | Existing. |
 | `GET /api/files/storage` | Return `{ totalBytes, usedBytes, reservedBytes, availableBytes }` for the signed-in owner. | Proposed. |
 
 ### File listing
 
-Filter MongoDB records by the session owner's ID and `uploaded` status. Sort newest first by creation time and ID, with a bounded page size and a validated cursor for stable pagination. Render the creation timestamp as “Date added.” Project the public fields explicitly. Use the existing session middleware and `Cache-Control: no-store` on reads. The list works with confirmed legacy records that have their core metadata.
+Filter MongoDB records by the session owner's ID and `uploaded` status. Sort newest first by creation time and ID with a compound index on owner, status, creation time, and ID. Return up to 20 files per page, validate the cursor, and project the public fields explicitly. Use the existing session middleware and `Cache-Control: no-store` on reads. The list works with confirmed legacy records that have their core metadata. Display the time the upload request created the record as “Date added” and label the count as files shown.
 
 ### Deletion
 

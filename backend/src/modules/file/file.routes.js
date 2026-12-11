@@ -51,6 +51,7 @@ export function createFileRouter(config, { connection, users, files, attempts },
     res.set('Cache-Control', 'no-store')
     next()
   })
+  router.get('/', signedIn, controller.listFiles)
   router.post(
     '/upload-url',
     sameOrigin,

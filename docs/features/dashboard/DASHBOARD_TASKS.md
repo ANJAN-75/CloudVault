@@ -26,11 +26,11 @@ Approve and implement one task at a time. Review the diff and record verificatio
 
 | Item | Detail |
 | --- | --- |
-| Dependencies | DASH-001 and the existing file model and session middleware. |
+| Dependencies | DASH-001, DASH-002, and the existing file model and session middleware. |
 | Scope | Add `GET /api/files` and connect it to an accessible list with bounded pagination and loading, empty, error, and retry states. |
-| Acceptance criteria | The list shows only confirmed uploads owned by the session user, newest first. It shows the filename, type, size, and date added. The response exposes only public fields and handles invalid cursors consistently. A confirmed upload appears on return to the dashboard. |
-| Verification | Run backend authorization, filtering, pagination, and response tests. Run frontend list tests, lint and build. |
-| Completion status | Proposed, awaiting implementation approval. |
+| Acceptance criteria | The list shows only confirmed uploads owned by the session user, newest first. It shows the filename, type, size, and date added. The response exposes only public fields and handles invalid cursors consistently. The list refreshes immediately after the dashboard confirms an upload. |
+| Verification | Passed 75 backend tests against an isolated replica set, 48 frontend tests, frontend lint, and production build. Chrome verified the authenticated list after page refresh and layouts at 1440 px and 375 px. |
+| Completion status | Implemented and verified locally. Awaiting human review. |
 
 ## DASH-004 - Delete files from the dashboard
 

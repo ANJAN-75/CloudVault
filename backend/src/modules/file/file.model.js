@@ -31,6 +31,7 @@ const fileSchema = new Schema({
 }, { collection: 'files', timestamps: true, versionKey: false })
 
 fileSchema.index({ cleanupAt: 1, _id: 1 }, { partialFilterExpression: { cleanupAt: { $exists: true } } })
+fileSchema.index({ userId: 1, status: 1, createdAt: -1, _id: -1 })
 
 export function defineFile(connection) {
   return connection.model('File', fileSchema)

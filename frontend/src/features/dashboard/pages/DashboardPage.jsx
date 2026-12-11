@@ -6,7 +6,9 @@ import Wordmark from '../../../components/Wordmark'
 import { Button } from '../../../components/ui/button'
 import { Card } from '../../../components/ui/card'
 import { StatusMessage } from '../../../components/ui/status-message'
+import FileList from '../../files/components/FileList'
 import FileUpload from '../../files/components/FileUpload'
+import { useFileList } from '../../files/hooks/useFileList.js'
 import UserProfile from '../components/UserProfile'
 import '../dashboard.css'
 
@@ -27,6 +29,7 @@ export default function DashboardPage() {
 }
 
 function DashboardContent({ user }) {
+  const { query, refreshFiles } = useFileList(user.id)
   const name = user.name?.trim()
   const firstName = name?.split(/\s+/u)[0]
 
@@ -50,26 +53,24 @@ function DashboardContent({ user }) {
         <div className="dashboard-sections">
           <DashboardCard title="File upload" icon={UploadCloud}>
             <div className="w-full min-w-0">
-              <FileUpload />
+              <FileUpload onUploadConfirmed={refreshFiles} />
             </div>
           </DashboardCard>
-          <div className="dashboard-summary">
-            <DashboardCard title="My files" icon={FolderClosed}>
-              <p>File listing is coming soon.</p>
-            </DashboardCard>
-            <DashboardCard title="Storage overview" icon={HardDrive}>
-              <p>Storage usage is coming soon.</p>
-            </DashboardCard>
-          </div>
+          <DashboardCard title="Storage overview" icon={HardDrive}>
+            <p>Storage usage is coming soon.</p>
+          </DashboardCard>
+          <DashboardCard title="My files" icon={FolderClosed} className="col-span-full">
+            <FileList query={query} />
+          </DashboardCard>
         </div>
       </main>
     </>
   )
 }
 
-function DashboardCard({ title, icon, children }) {
+function DashboardCard({ title, icon, children, className = '' }) {
   return (
-    <Card as="section" aria-label={title} className="dashboard-card">
+    <Card as="section" aria-label={title} className={`dashboard-card ${className}`}>
       {createElement(icon, { className: 'dashboard-card-icon', size: 19, 'aria-hidden': true })}
       <h2>{title}</h2>
       {children}

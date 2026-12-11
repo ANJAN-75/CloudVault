@@ -1,4 +1,11 @@
+import { parseFileListCursor } from './file.validation.js'
+
 export function createFileController(fileService) {
+  async function listFiles(req, res) {
+    const cursor = parseFileListCursor(req.query)
+    res.json(await fileService.listFiles(req.user.id, cursor))
+  }
+
   async function requestUpload(req, res) {
     const upload = await fileService.requestUpload(req.user.id, req.body)
     res.status(201).json(upload)
@@ -17,5 +24,5 @@ export function createFileController(fileService) {
     res.status(await fileService.requestCleanup(req.user.id, req.params.id, 'delete')).end()
   }
 
-  return { requestUpload, completeUpload, cancelUpload, deleteFile }
+  return { listFiles, requestUpload, completeUpload, cancelUpload, deleteFile }
 }

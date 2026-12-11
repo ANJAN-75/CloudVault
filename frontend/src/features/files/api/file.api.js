@@ -18,11 +18,22 @@ const completionSchema = z.object({
   status: z.literal('uploaded'),
 })
 
-async function postFileRequest(path, { body, signal, schema }) {
+const fileListSchema = z.object({
+  files: z.array(z.object({
+    id: fileIdSchema,
+    name: z.string().min(1),
+    mimeType: z.string().min(1),
+    size: z.int().positive(),
+    createdAt: z.iso.datetime(),
+  })),
+  nextCursor: z.string().min(1).nullable(),
+})
+
+async function fileRequest(path, { method = 'POST', body, signal, schema }) {
   let data
   try {
     data = await apiRequest(path, {
-      method: 'POST',
+      method,
       body,
       signal,
       expectJson: Boolean(schema),
@@ -39,8 +50,13 @@ async function postFileRequest(path, { body, signal, schema }) {
   return result.data
 }
 
+export function listFiles({ cursor, signal } = {}) {
+  const path = cursor ? `/api/files?${new URLSearchParams({ cursor })}` : '/api/files'
+  return fileRequest(path, { method: 'GET', signal, schema: fileListSchema })
+}
+
 export function requestUploadUrl({ fileName, mimeType, size }, { signal } = {}) {
-  return postFileRequest('/api/files/upload-url', {
+  return fileRequest('/api/files/upload-url', {
     body: { fileName, mimeType, size },
     signal,
     schema: uploadPermissionSchema,
@@ -53,7 +69,7 @@ function fileActionPath(fileId, action) {
 }
 
 export async function completeUpload(fileId, { signal } = {}) {
-  const completed = await postFileRequest(fileActionPath(fileId, 'complete'), {
+  const completed = await fileRequest(fileActionPath(fileId, 'complete'), {
     signal,
     schema: completionSchema,
   })
@@ -64,5 +80,5 @@ export async function completeUpload(fileId, { signal } = {}) {
 }
 
 export async function cancelUpload(fileId, { signal } = {}) {
-  return postFileRequest(fileActionPath(fileId, 'cancel'), { signal })
+  return fileRequest(fileActionPath(fileId, 'cancel'), { signal })
 }

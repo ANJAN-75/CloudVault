@@ -82,8 +82,7 @@
   font: 650 0.875rem/1 var(--font-montserrat);
 }
 
-.dashboard-sections,
-.dashboard-summary {
+.dashboard-sections {
   display: grid;
   align-content: start;
   gap: 1rem;

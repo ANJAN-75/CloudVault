@@ -4,19 +4,12 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { FileText } from 'lucide-react'
 import { Button } from '../../../components/ui/button'
 import { StatusMessage } from '../../../components/ui/status-message'
+import { formatFileSize } from '../formatFileSize.js'
 import { useFileUpload } from '../hooks/useFileUpload'
 import { fileSelectionSchema } from '../schemas/file.schema'
 import FileDropzone from './FileDropzone'
 import UploadProgress from './UploadProgress'
 import '../upload.css'
-
-const MiB = 1024 ** 2
-
-function formatSize(bytes) {
-  if (bytes < 1024) return `${bytes} ${bytes === 1 ? 'byte' : 'bytes'}`
-  const value = bytes < MiB ? bytes / 1024 : bytes / MiB
-  return `${new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(value)} ${bytes < MiB ? 'KiB' : 'MiB'}`
-}
 
 export default function FileUpload({ onUploadConfirmed }) {
   const hintId = useId()
@@ -72,7 +65,7 @@ export default function FileUpload({ onUploadConfirmed }) {
           </div>
           <div className="shrink-0">
             <dt className="sr-only">File size</dt>
-            <dd className="m-0 text-sm text-vault-muted">{formatSize(file.size)}</dd>
+            <dd className="m-0 text-sm text-vault-muted">{formatFileSize(file.size)}</dd>
           </div>
         </dl>
       )}
