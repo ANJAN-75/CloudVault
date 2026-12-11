@@ -68,7 +68,7 @@ export function useFileUpload() {
       await confirm({ fileId, signal: controller.signal })
       if (active.current !== attempt) return
       active.current = null
-      setUpload({ phase: 'success' })
+      setUpload({ phase: 'success', confirmedFileId: fileId })
     } catch (error) {
       if (active.current !== attempt) return
       attempt.operation = null

@@ -7,7 +7,6 @@ import UploadPage from '../features/files/pages/UploadPage'
 import './auth.css'
 
 const pages = {
-  '/account': AccountPage,
   '/login': LoginPage,
   '/register': RegisterPage,
   '/logout': LogoutPage,

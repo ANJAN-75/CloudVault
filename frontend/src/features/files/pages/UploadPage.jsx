@@ -4,13 +4,12 @@ import { Button } from '../../../components/ui/button'
 import { Card } from '../../../components/ui/card'
 import { StatusMessage } from '../../../components/ui/status-message'
 import FileUpload from '../components/FileUpload'
-import '../upload.css'
 
 export default function UploadPage() {
   return (
     <section aria-labelledby="upload-heading" className="w-full max-w-2xl min-w-0">
       <a className="inline-flex min-h-11 items-center gap-2 text-sm text-vault-blue underline-offset-4 hover:underline" href="/account">
-        <ArrowLeft size={16} aria-hidden="true" /> Back to account
+        <ArrowLeft size={16} aria-hidden="true" /> Back to dashboard
       </a>
       <Card className="mt-2">
         <header className="upload-panel-header">

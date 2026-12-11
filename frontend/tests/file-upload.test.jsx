@@ -1,7 +1,10 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import FileUpload from '../src/features/files/components/FileUpload.jsx'
 import UploadPage from '../src/features/files/pages/UploadPage.jsx'
+import AppRoutes from '../src/routes/AppRoutes.jsx'
 
 const fileId = '0123456789abcdef01234567'
 const s3Url = 'https://storage.example.test/upload?signature=fixture'
@@ -78,14 +81,14 @@ function button(name) {
   return screen.getByRole('button', { name })
 }
 
-async function openUploadPage() {
-  const page = render(<UploadPage />)
+async function openUploadPage(element = <UploadPage />) {
+  const page = render(element)
   await screen.findByRole('button', { name: 'Choose file' })
   return { ...page, user: userEvent.setup({ applyAccept: false }), picker: page.container.querySelector('input[type="file"]') }
 }
 
-async function startTransfer() {
-  const page = await openUploadPage()
+async function startTransfer(element) {
+  const page = await openUploadPage(element)
   const selected = file()
   await page.user.upload(page.picker, selected)
   await page.user.click(button('Upload file'))
@@ -124,12 +127,54 @@ afterEach(() => {
   expect(unexpectedRequests).toEqual([])
 })
 
+describe('dashboard upload integration', () => {
+  it('uploads from the dashboard and retries confirmation without retransferring', async () => {
+    backend.complete.mockResolvedValueOnce(response(503, { error: 'Temporary error' }))
+    const { user, progress, transfer } = await startTransfer(
+      <MemoryRouter initialEntries={['/account']}><AppRoutes /></MemoryRouter>,
+    )
+    expect(screen.getByRole('heading', { name: 'File upload' })).toBeTruthy()
+    expect(backend.session).toHaveBeenCalledOnce()
+    act(() => transfer.progress(4))
+    expect(progress.getAttribute('aria-valuenow')).toBe('50')
+
+    act(() => transfer.reply(200))
+    await screen.findByText(/Could not verify the upload/)
+    expect(screen.queryByText('Upload complete.')).toBeNull()
+    await user.click(button('Retry confirmation'))
+
+    expect(await screen.findByText('Upload complete.')).toBeTruthy()
+    expect(backend.permission).toHaveBeenCalledOnce()
+    expect(backend.complete).toHaveBeenCalledTimes(2)
+    expect(transfers).toHaveLength(1)
+  })
+
+  it('notifies the host once with the confirmed ID after backend verification', async () => {
+    const onUploadConfirmed = vi.fn()
+    const verification = deferred()
+    backend.complete.mockReturnValueOnce(verification.promise)
+    const { rerender, transfer } = await startTransfer(<FileUpload onUploadConfirmed={onUploadConfirmed} />)
+    act(() => transfer.reply(200))
+    await screen.findByText('Verifying upload…')
+    expect(onUploadConfirmed).not.toHaveBeenCalled()
+
+    verification.resolve(response(200, { fileId, status: 'uploaded' }))
+    await screen.findByText('Upload complete.')
+    expect(onUploadConfirmed).toHaveBeenCalledExactlyOnceWith(fileId)
+    const updatedHandler = vi.fn()
+    rerender(<FileUpload onUploadConfirmed={updatedHandler} />)
+    expect(updatedHandler).not.toHaveBeenCalled()
+  })
+})
+
 describe('file selection', () => {
   it('opens the native picker by keyboard, displays the name and size, and removes the file', async () => {
     const { user, picker } = await openUploadPage()
     const openPicker = vi.spyOn(picker, 'click')
     await user.tab()
-    expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Back to account' }))
+    const backLink = screen.getByRole('link', { name: 'Back to dashboard' })
+    expect(backLink.getAttribute('href')).toBe('/account')
+    expect(document.activeElement).toBe(backLink)
     await user.tab()
     expect(document.activeElement).toBe(button('Choose file'))
     await user.keyboard('{Enter}')

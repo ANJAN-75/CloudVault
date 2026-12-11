@@ -12,7 +12,7 @@ Routes apply same-origin protection to state-changing requests and rate limiting
 | --- | --- |
 | `POST /api/auth/register` | `201` with `{ message }`. Requires name, email, and password. |
 | `POST /api/auth/login` | `200` with `{ user: { id, email } }` and a session cookie. |
-| `GET /api/auth/session` | `200` with `{ user: { id, email } }` for an active session. |
+| `GET /api/auth/session` | `200` with `{ user: { id, email, name } }` for an active session. |
 | `POST /api/auth/logout` | `204`, with the cookie cleared and the active session revoked. |
 
 Invalid input returns `400`, invalid credentials and sessions return `401`, cross-origin mutations return `403`, duplicate email addresses return `409`, and rate-limited requests return `429`.

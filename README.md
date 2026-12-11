@@ -35,11 +35,11 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:5173` for the public landing page. Register with a name, email, and password at `/register`. Log in at `/login` to open the protected account page at `/account`, or confirm logout at `/logout`. Email ownership verification remains a Phase 1 requirement before enabling file notifications.
+Open `http://localhost:5173` for the public landing page. Register with a name, email, and password at `/register`. Log in at `/login` to open the protected dashboard at `/account`, which displays your name and email. Use the dashboard's **Log out** link to open the confirmation page. Email ownership verification remains a Phase 1 requirement before enabling file notifications.
 
 Run `npm run lint` and `npm run build` from `frontend`. For production, set `NODE_ENV=production` and `APP_ORIGIN` to your public HTTPS origin. Route `/api` to Express and serve `index.html` for direct visits to frontend routes. If Express is behind a reverse proxy, set `TRUST_PROXY` to the trusted proxy address or subnet so the API can rate-limit by client IP.
 
-To upload a file, sign in and choose **Upload a file** on the account page, or open `/files/upload`. Choose or drop a single PDF, JPG, PNG, or TXT file up to 25 MiB. **Upload file** sends the raw file directly to S3 and displays progress. The page shows **Verifying upload** until the backend confirms the file. If verification fails temporarily, **Retry confirmation** checks the same file without transferring it again. **Cancel upload** stops an active transfer and requests cleanup when the application has a file ID. Run `npm test` from `frontend` for the existing Node regression tests and the Vitest/React Testing Library upload flow suite. Both suites use mocked requests and run without AWS credentials.
+To upload a file, sign in and use the **File upload** card on the dashboard, or open `/files/upload`. Choose or drop a single PDF, JPG, PNG, or TXT file up to 25 MiB. **Upload file** sends the raw file directly to S3 and displays progress. The page shows **Verifying upload** until the backend confirms the file. If verification fails temporarily, **Retry confirmation** checks the same file without transferring it again. **Cancel upload** stops an active transfer and requests cleanup when the application has a file ID. Run `npm test` from `frontend` for the Node regression tests and the Vitest/React Testing Library dashboard and upload suites. Both suites use mocked requests and run without AWS credentials.
 
 ## File storage configuration
 
@@ -107,7 +107,7 @@ Check the browser flow with the app running against a test database.
 
 1. Open `/register`. Check that Name, Email address, and Password are required.
 2. On `/register` and `/login`, type a password and select **Show**, then **Hide**. The value should stay the same and neither click should submit the form.
-3. Register a test account and check that the browser opens `/login`. Log in and check that the account page displays the email.
+3. Register a test account and check that the browser opens `/login`. Log in and check that the dashboard displays the name, initials, and email. Reload `/account` and check that the session still restores.
 4. Open `/logout` and confirm. The browser should return to `/login`, and revisiting `/account` should send you back to login. The landing page at `/` remains publicly accessible.
 
 ## Working with coding agents

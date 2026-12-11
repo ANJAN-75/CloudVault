@@ -3,6 +3,7 @@ import { Route, Routes } from 'react-router'
 import { StatusMessage } from '../components/ui/status-message'
 
 const Auth = lazy(() => import('../auth/Auth'))
+const DashboardPage = lazy(() => import('../features/dashboard/pages/DashboardPage'))
 const LandingPage = lazy(() => import('../features/landing/pages/LandingPage'))
 
 export default function AppRoutes() {
@@ -10,6 +11,7 @@ export default function AppRoutes() {
     <Suspense fallback={<StatusMessage busy className="p-5">Loading page…</StatusMessage>}>
       <Routes>
         <Route path="/" element={<LandingPage />} />
+        <Route path="/account" element={<DashboardPage />} />
         <Route path="*" element={<Auth />} />
       </Routes>
     </Suspense>

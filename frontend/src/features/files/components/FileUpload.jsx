@@ -1,4 +1,4 @@
-import { useEffect, useId } from 'react'
+import { useEffect, useId, useRef } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { FileText } from 'lucide-react'
@@ -8,6 +8,7 @@ import { useFileUpload } from '../hooks/useFileUpload'
 import { fileSelectionSchema } from '../schemas/file.schema'
 import FileDropzone from './FileDropzone'
 import UploadProgress from './UploadProgress'
+import '../upload.css'
 
 const MiB = 1024 ** 2
 
@@ -17,7 +18,7 @@ function formatSize(bytes) {
   return `${new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(value)} ${bytes < MiB ? 'KiB' : 'MiB'}`
 }
 
-export default function FileUpload() {
+export default function FileUpload({ onUploadConfirmed }) {
   const hintId = useId()
   const errorId = useId()
   const { control, handleSubmit, reset, setValue, formState: { errors, isValid } } = useForm({
@@ -29,10 +30,15 @@ export default function FileUpload() {
   const file = isValid ? files[0] : undefined
   const error = errors.files?.message || errors.files?.[0]?.message
   const { upload, locked, startUpload, retryConfirmation, cancel, clearStatus } = useFileUpload()
+  const { confirmedFileId } = upload
+  const lastConfirmedFileId = useRef(null)
 
   useEffect(() => {
-    if (upload.phase === 'success') reset()
-  }, [upload.phase, reset])
+    if (!confirmedFileId || confirmedFileId === lastConfirmedFileId.current) return
+    lastConfirmedFileId.current = confirmedFileId
+    reset()
+    onUploadConfirmed?.(confirmedFileId)
+  }, [confirmedFileId, onUploadConfirmed, reset])
 
   function select(selection) {
     if (locked) return

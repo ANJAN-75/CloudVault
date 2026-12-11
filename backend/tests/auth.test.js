@@ -201,12 +201,15 @@ test('05 requires an active session and hides password data from the session res
   const ip = '192.0.2.5'
   assert.equal((await request('session', { ip })).status, 401)
   assert.equal((await request('session', { ip, cookie: '__Host-cloudvault_session=invalid' })).status, 401)
-  const result = await login(await register(ip), ip)
+  const account = await register(ip)
+  const result = await login(account, ip)
   const cookie = result.headers.get('set-cookie').split(';')[0]
   const active = await request('session', { ip, cookie })
   assert.equal(active.status, 200)
   assert.equal(active.headers.get('cache-control'), 'no-store')
-  assert.deepEqual(active.body, result.body)
+  assert.deepEqual(active.body, {
+    user: { id: result.body.user.id, email: account.email, name: account.name },
+  })
 })
 
 test('06 logs out by clearing the cookie and revoking the saved session', async () => {

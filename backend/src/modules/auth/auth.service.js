@@ -53,8 +53,8 @@ export function createAuthService({ connection, users, sessions }, sessionTokens
 );
     if (!session || (token.userId && token.userId !== String(session.userId))) return null
 
-    const user = await users.findById(session.userId).select('email').lean()
-    return user && publicUser(user)
+    const user = await users.findById(session.userId).select('name email').lean()
+    return user && { ...publicUser(user), name: user.name }
   }
 
   return { register, login, revokeSession, findSessionUser }
