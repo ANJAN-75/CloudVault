@@ -4,6 +4,7 @@ import { createElement, useState } from 'react'
 import { Link } from 'react-router'
 import SessionGate from '../../../auth/components/SessionGate'
 import Wordmark from '../../../components/Wordmark'
+import ThemeToggle from '../../../components/theme/ThemeToggle.jsx'
 import { Button } from '../../../components/ui/button'
 import { Card } from '../../../components/ui/card'
 import { StatusMessage } from '../../../components/ui/status-message'
@@ -52,9 +53,12 @@ function DashboardContent({ user }) {
       <header className="dashboard-header">
         <div className="dashboard-container dashboard-header-inner">
           <Wordmark />
-          <Button asChild variant="outline" iconRight={<LogOut aria-hidden="true" />} className="min-h-11">
-            <Link to="/logout">Log out</Link>
-          </Button>
+          <div className="flex items-center gap-2">
+            <ThemeToggle />
+            <Button asChild variant="outline" iconRight={<LogOut aria-hidden="true" />} className="min-h-11">
+              <Link to="/logout">Log out</Link>
+            </Button>
+          </div>
         </div>
       </header>
       <main className="dashboard-container dashboard-main">

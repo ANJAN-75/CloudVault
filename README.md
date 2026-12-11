@@ -37,6 +37,8 @@ npm run dev
 
 Open `http://localhost:5173` for the public landing page. Register with a name, email, and password at `/register`. Log in at `/login` to open the protected dashboard at `/account`, which displays your name and email. Use the dashboard's **Log out** link to open the confirmation page. Email ownership verification remains a Phase 1 requirement before enabling file notifications.
 
+CloudVault defaults to dark mode. Use the Sun or Moon button in the page header to change the theme. The browser remembers your selection across page loads and sign-in changes.
+
 Run `npm run lint` and `npm run build` from `frontend`. For production, set `NODE_ENV=production` and `APP_ORIGIN` to your public HTTPS origin. Route `/api` to Express and serve `index.html` for direct visits to frontend routes. If Express is behind a reverse proxy, set `TRUST_PROXY` to the trusted proxy address or subnet so the API can rate-limit by client IP.
 
 To upload a file, sign in and use the **File upload** card on the dashboard, or open `/files/upload`. Choose or drop a single PDF, JPG, PNG, or TXT file up to 25 MiB. **Upload file** sends the raw file directly to S3 and displays progress. The page shows **Preparing upload...** while requesting permission, then enables **Cancel upload** once the backend returns a file ID. Cancellation stops an active transfer and requests cleanup. The page shows **Verifying upload** until the backend confirms the file. If verification fails temporarily, **Retry confirmation** checks the same file without transferring it again. Run `npm test` from `frontend` for the Node regression tests and the Vitest/React Testing Library dashboard and upload suites. Both suites use mocked requests and run without AWS credentials.

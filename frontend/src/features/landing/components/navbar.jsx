@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import ThemeToggle from '../../../components/theme/ThemeToggle.jsx'
 import { MenuToggle } from './menu-toggle'
 
 export function Navbar({ logo, groups, actions }) {
@@ -28,9 +29,12 @@ export function Navbar({ logo, groups, actions }) {
         <div className="vault-nav-links">
           {groups.map(({ href, label }) => <a key={href} href={href}>{label}</a>)}
         </div>
-        <div className="vault-nav-actions">{actions}</div>
-        <div className="vault-nav-trigger" ref={trigger}>
-          <MenuToggle open={mobileOpen} aria-controls={mobileMenuId} onClick={() => setMobileOpen(!mobileOpen)} />
+        <div className="vault-nav-controls">
+          <div className="vault-nav-actions">{actions}</div>
+          <ThemeToggle />
+          <div className="vault-nav-trigger" ref={trigger}>
+            <MenuToggle open={mobileOpen} aria-controls={mobileMenuId} onClick={() => setMobileOpen(!mobileOpen)} />
+          </div>
         </div>
         <div className="vault-mobile-links" id={mobileMenuId} hidden={!mobileOpen}>
           {groups.map(({ href, label }) => (

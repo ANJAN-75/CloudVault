@@ -9,8 +9,8 @@ const buttonVariants = cva(
     variants: {
       variant: {
         soft: 'rounded-md border-0 bg-primary text-primary-foreground hover:bg-primary/90',
-        solid: 'btn-asym border-0 bg-white text-[#101010] hover:bg-neutral-200',
-        outline: 'btn-asym-mirror border border-solid border-white/10 bg-transparent text-foreground hover:bg-vault-surface',
+        solid: 'btn-asym border-0 bg-vault-solid text-vault-solid-ink hover:bg-vault-solid-hover',
+        outline: 'btn-asym-mirror border border-solid border-vault-outline bg-transparent text-foreground hover:bg-vault-surface',
       },
     },
     defaultVariants: { variant: 'soft' },

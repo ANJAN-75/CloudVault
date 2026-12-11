@@ -60,7 +60,7 @@ export default function DeleteFileDialog({ file, onDismiss, onDeleted }) {
       aria-labelledby={titleId}
       aria-describedby={descriptionId}
       onCancel={dismiss}
-      className="card-chai m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md overflow-auto p-0 text-foreground backdrop:bg-black/75"
+      className="card-chai m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md overflow-auto p-0 text-foreground backdrop:bg-vault-modal-backdrop"
     >
       <form onSubmit={confirm} className="grid gap-4 p-5 sm:p-6">
         <h3 id={titleId} className="m-0 font-montserrat text-lg font-semibold">Delete file?</h3>

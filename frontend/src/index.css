@@ -33,6 +33,11 @@
   --color-vault-progress-fill: var(--vault-progress-fill);
   --color-vault-error: var(--vault-error);
   --color-vault-success: var(--vault-success);
+  --color-vault-solid: var(--vault-solid);
+  --color-vault-solid-ink: var(--vault-solid-ink);
+  --color-vault-solid-hover: var(--vault-solid-hover);
+  --color-vault-outline: var(--vault-outline);
+  --color-vault-modal-backdrop: var(--vault-modal-backdrop);
 }
 
 :root {
@@ -49,6 +54,27 @@
   --vault-progress-fill: #91a9ed;
   --vault-error: #fca5a5;
   --vault-success: #a8ccb9;
+  --vault-solid: #fff;
+  --vault-solid-ink: #101010;
+  --vault-solid-hover: var(--color-neutral-200);
+  --vault-outline: rgb(255 255 255 / 10%);
+  --vault-modal-backdrop: rgb(0 0 0 / 75%);
+  --vault-header-surface: rgb(10 10 10 / 92%);
+  --vault-grid-glow: rgb(88 123 222 / 13%);
+  --vault-grid-line: rgb(132 154 204 / 8%);
+  --vault-card-shadow: none;
+  --vault-preview-edge: #323642;
+  --vault-preview-label: #b0b6c4;
+  --vault-preview-icon: #adb4c3;
+  --vault-preview-drop-ink: #e4e7ef;
+  --vault-preview-muted: #a9adba;
+  --vault-preview-ink: #d2d6e0;
+  --vault-feature-surface: #101113;
+  --vault-feature-accent: #12151d;
+  --vault-feature-hover: #16181c;
+  --vault-outline-panel: transparent;
+  --vault-roadmap-status: #c1c3cc;
+  --vault-security-surface: #111216;
   --foreground: oklch(0.985 0 0);
   --primary: oklch(0.922 0 0);
   --primary-foreground: oklch(0.205 0 0);
@@ -76,6 +102,55 @@
   font-synthesis: none;
 }
 
+:root[data-theme='light'] {
+  color-scheme: light;
+  --vault-page: #f7f8fb;
+  --vault-panel: #fff;
+  --vault-surface: #f0f3f8;
+  --vault-ink: #192335;
+  --vault-muted: #4d586b;
+  --vault-line: #d8dee8;
+  --vault-blue: #2e4e9e;
+  --vault-drop: #f4f7fc;
+  --vault-drop-line: #7e8ca4;
+  --vault-progress-track: #dce3ee;
+  --vault-progress-fill: #3a5eb9;
+  --vault-error: #a12835;
+  --vault-success: #266545;
+  --vault-solid: #202c43;
+  --vault-solid-ink: #fff;
+  --vault-solid-hover: #334466;
+  --vault-outline: #8592a7;
+  --vault-modal-backdrop: rgb(20 30 48 / 55%);
+  --vault-header-surface: rgb(247 248 251 / 94%);
+  --vault-grid-glow: rgb(104 133 202 / 16%);
+  --vault-grid-line: rgb(60 83 128 / 8%);
+  --vault-card-shadow: 0 1px 3px rgb(25 35 53 / 7%);
+  --vault-preview-edge: var(--vault-line);
+  --vault-preview-label: var(--vault-muted);
+  --vault-preview-icon: var(--vault-muted);
+  --vault-preview-drop-ink: var(--vault-ink);
+  --vault-preview-muted: var(--vault-muted);
+  --vault-preview-ink: var(--vault-ink);
+  --vault-feature-surface: var(--vault-panel);
+  --vault-feature-accent: #f4f7fc;
+  --vault-feature-hover: #eef3fb;
+  --vault-outline-panel: var(--vault-panel);
+  --vault-roadmap-status: var(--vault-muted);
+  --vault-security-surface: var(--vault-panel);
+  --foreground: var(--vault-ink);
+  --primary: #e8edf6;
+  --primary-foreground: var(--vault-ink);
+  --accent: #e8edf6;
+  --accent-foreground: var(--vault-ink);
+  --muted-foreground: var(--vault-muted);
+  --ring: var(--vault-blue);
+  --brand: var(--vault-blue);
+  --highlight: #7d541d;
+  --card-edge: var(--vault-line);
+  --card-edge-hover: #a8b5c8;
+}
+
 @layer base {
   * { box-sizing: border-box; }
   body { margin: 0; }
@@ -100,6 +175,7 @@
   border: 1px solid var(--card-edge);
   border-radius: var(--vault-card-radius);
   background: var(--vault-panel);
+  box-shadow: var(--vault-card-shadow);
 }
 
 .vault-wordmark {
@@ -135,12 +211,18 @@
   inset: 0;
   content: '';
   background-image:
-    radial-gradient(ellipse at 50% 62%, rgb(88 123 222 / 13%), transparent 69%),
-    linear-gradient(rgb(132 154 204 / 8%) 1px, transparent 1px),
-    linear-gradient(90deg, rgb(132 154 204 / 8%) 1px, transparent 1px);
+    radial-gradient(ellipse at 50% 62%, var(--vault-grid-glow), transparent 69%),
+    linear-gradient(var(--vault-grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--vault-grid-line) 1px, transparent 1px);
   background-size: auto, 48px 48px, 48px 48px;
   mask-image: linear-gradient(transparent, #000 24%, #000 70%, transparent);
   pointer-events: none;
+}
+
+:root[data-theme-switching] *,
+:root[data-theme-switching] *::before,
+:root[data-theme-switching] *::after {
+  transition: none !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

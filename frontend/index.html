@@ -1,8 +1,19 @@
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en" class="dark" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      // Apply the stored preference before the page or React renders.
+      try {
+        if (localStorage.getItem('chaiui-theme') === 'light') {
+          document.documentElement.dataset.theme = 'light'
+          document.documentElement.classList.remove('dark')
+        }
+      } catch {
+        // The markup already defaults to dark when storage is unavailable.
+      }
+    </script>
     <title>CloudVault</title>
   </head>
   <body>
