@@ -3,7 +3,7 @@ import { Progress } from '../../../components/ui/progress'
 import { StatusMessage } from '../../../components/ui/status-message'
 
 const statusText = {
-  requesting: 'Requesting upload permission…',
+  requesting: 'Preparing upload...',
   uploading: 'Transferring file to storage…',
   verifying: 'Verifying upload…',
   success: 'Upload complete.',

@@ -1,8 +1,9 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import FileUpload from '../src/features/files/components/FileUpload.jsx'
+import { useFileUpload } from '../src/features/files/hooks/useFileUpload.js'
 import UploadPage from '../src/features/files/pages/UploadPage.jsx'
 import AppRoutes from '../src/routes/AppRoutes.jsx'
 
@@ -308,7 +309,7 @@ describe('upload lifecycle', () => {
     const form = button('Upload file').form
     fireEvent.submit(form)
     fireEvent.submit(form)
-    await screen.findByText('Requesting upload permission…')
+    await screen.findByText('Preparing upload...')
     expect(backend.permission).toHaveBeenCalledOnce()
     expect(button('Upload file').disabled).toBe(true)
 
@@ -329,17 +330,40 @@ describe('upload lifecycle', () => {
     expect(button('Upload file').disabled).toBe(false)
   })
 
-  it('aborts a permission request and ignores a late response', async () => {
+  it('disables cancellation until permission returns the file ID, then cancels the transfer', async () => {
     const permission = deferred()
     backend.permission.mockReturnValueOnce(permission.promise)
     const { user, picker } = await openUploadPage()
     await user.upload(picker, file())
     await user.click(button('Upload file'))
-    await screen.findByText('Requesting upload permission…')
+    expect((await screen.findByText('Preparing upload...')).getAttribute('role')).toBe('status')
+    expect(button('Cancel upload').disabled).toBe(true)
+    await user.click(button('Cancel upload'))
+    expect(backend.permission.mock.calls[0][0].signal.aborted).toBe(false)
+    expect(backend.cancel).not.toHaveBeenCalled()
+    expect(transfers).toHaveLength(0)
+
+    permission.resolve(response(201, { fileId, uploadUrl: s3Url, expiresIn: 299, headers }))
+    await screen.findByRole('progressbar', { name: 'Transferring file to storage…' })
+    expect(button('Cancel upload').disabled).toBe(false)
     await user.click(button('Cancel upload'))
     await screen.findByText(/Upload cancelled/)
-    expect(backend.permission.mock.calls[0][0].signal.aborted).toBe(true)
-    await act(async () => permission.resolve(response(201, { fileId, uploadUrl: s3Url, expiresIn: 299, headers })))
+    expect(transfers[0].aborted).toBe(true)
+    expect(backend.cancel).toHaveBeenCalledOnce()
+  })
+
+  it('ignores direct cancellation calls before a valid file ID is received', async () => {
+    const permission = deferred()
+    backend.permission.mockReturnValueOnce(permission.promise)
+    const { result } = renderHook(() => useFileUpload({}))
+
+    act(() => { void result.current.startUpload([file()]) })
+    await act(async () => result.current.cancel())
+    expect(result.current.upload.phase).toBe('requesting')
+    expect(backend.permission.mock.calls[0][0].signal.aborted).toBe(false)
+
+    await act(async () => permission.resolve(response(201, { fileId: 'invalid', uploadUrl: s3Url, expiresIn: 299, headers })))
+    expect(result.current.upload.phase).toBe('error')
     expect(transfers).toHaveLength(0)
     expect(backend.cancel).not.toHaveBeenCalled()
   })

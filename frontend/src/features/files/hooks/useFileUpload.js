@@ -131,17 +131,10 @@ export function useFileUpload({ onQuotaChanged }) {
 
   async function cancel() {
     const attempt = active.current
-    if (!attempt || ['verifying', 'cancelling'].includes(attempt.operation)) return
+    if (!attempt?.fileId || ['verifying', 'cancelling'].includes(attempt.operation)) return
 
     attempt.controller.abort()
     const { fileId } = attempt
-    if (!fileId) {
-      active.current = null
-      setUpload({ phase: 'cancelled' })
-      void onQuotaChanged?.()
-      return
-    }
-
     attempt.operation = 'cancelling'
     attempt.controller = new AbortController()
     setUpload({ ...upload, cancelling: true, message: undefined })

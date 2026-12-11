@@ -72,7 +72,7 @@ export default function FileUpload({ onUploadConfirmed, onQuotaChanged }) {
       <UploadProgress upload={upload} />
       <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
         {locked ? (
-          <Button className="min-h-11" variant="outline" onClick={cancel} disabled={upload.cancelling || upload.phase === 'verifying'}>
+          <Button className="min-h-11" variant="outline" onClick={cancel} disabled={!upload.fileId || upload.cancelling || upload.phase === 'verifying'}>
             {upload.cancelFailed ? 'Retry cancellation' : 'Cancel upload'}
           </Button>
         ) : (
