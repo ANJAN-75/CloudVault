@@ -108,6 +108,36 @@ async function storage(userId) {
   }
 }
 
+function readQuota(session) {
+  return api.get('/api/files/quota').set('Cookie', session.cookie)
+}
+
+test('returns only the signed-in user quota and uses the persisted limit and counters', async () => {
+  assert.equal((await api.get('/api/files/quota')).status, 401)
+  const owner = await createSession()
+  const other = await createSession()
+  await stores.users.updateOne({ _id: owner.userId }, { $set: { storageLimit: 100, usedStorage: 30, reservedStorage: 20 } })
+  await stores.users.updateOne({ _id: other.userId }, { $set: { storageLimit: 500 } })
+
+  const quota = await readQuota(owner).query({ userId: other.userId })
+  assert.equal(quota.status, 200)
+  assert.equal(quota.headers['cache-control'], 'no-store')
+  assert.deepEqual(quota.body, { totalBytes: 100, usedBytes: 30, reservedBytes: 20, availableBytes: 50 })
+  assert.deepEqual((await readQuota(other)).body, { totalBytes: 500, usedBytes: 0, reservedBytes: 0, availableBytes: 500 })
+  assert.equal(sendHead.mock.calls.length, 0)
+})
+
+test('clamps over-limit availability at zero and rejects uninitialized quota', async () => {
+  const owner = await createSession()
+  await stores.users.updateOne({ _id: owner.userId }, { $set: { storageLimit: 0, usedStorage: 30, reservedStorage: 20 } })
+  assert.deepEqual((await readQuota(owner)).body, { totalBytes: 0, usedBytes: 30, reservedBytes: 20, availableBytes: 0 })
+
+  await stores.users.updateOne({ _id: owner.userId }, { $unset: { quotaVersion: 1 } })
+  const quota = await readQuota(owner)
+  assert.equal(quota.status, 503)
+  assert.deepEqual(quota.body, { error: 'Storage accounting is not ready. Try again later.' })
+})
+
 test('requires an authenticated session and the exact app origin', async () => {
   assert.equal((await upload()).status, 401)
   const session = await createSession()
@@ -579,6 +609,7 @@ test('keeps space reserved until cancellation disables the key, then reuses the 
   assert.equal((await cancel(other)).status, 404)
   assert.equal((await cancel(session)).status, 202)
   assert.equal((await cancel(session)).status, 202)
+  assert.deepEqual((await readQuota(session)).body, { totalBytes: file.size, usedBytes: 0, reservedBytes: file.size, availableBytes: 0 })
   assert.equal((await complete(id, session)).status, 409)
   assert.equal((await upload(session)).status, 409)
 
@@ -593,6 +624,7 @@ test('keeps space reserved until cancellation disables the key, then reuses the 
   assert.equal(await cleanup(), null)
   assert.equal((await storage(session.userId)).reservedStorage, 0)
   assert.equal((await cancel(session)).status, 204)
+  assert.equal((await readQuota(session)).body.availableBytes, file.size)
   assert.equal((await upload(session)).status, 201)
 })
 
@@ -602,7 +634,9 @@ test('keeps confirmed bytes charged until deletion settles, then lets the owner 
   const file = await createPendingFile(session)
   const id = String(file._id)
   await stores.users.updateOne({ _id: session.userId }, { $set: { storageLimit: file.size } })
+  assert.equal((await readQuota(session)).body.reservedBytes, file.size)
   assert.equal((await complete(id, session)).status, 200)
+  assert.deepEqual((await readQuota(session)).body, { totalBytes: file.size, usedBytes: file.size, reservedBytes: 0, availableBytes: 0 })
   const remove = (account) => api.delete('/api/files/' + id).set('Origin', origin).set('Cookie', account.cookie)
   assert.equal((await api.delete('/api/files/' + id).set('Origin', origin)).status, 401)
   assert.equal((await remove(session).set('Origin', 'https://other.example.test')).status, 403)
@@ -625,6 +659,7 @@ test('keeps confirmed bytes charged until deletion settles, then lets the owner 
   assert.equal((await cleanup()).status, 'released')
   assert.equal(await cleanup(), null)
   assert.equal((await remove(session)).status, 204)
+  assert.equal((await readQuota(session)).body.availableBytes, file.size)
   assert.equal((await storage(session.userId)).usedStorage, 0)
   assert.equal((await upload(session)).status, 201)
 })

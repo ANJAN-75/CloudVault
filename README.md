@@ -43,6 +43,8 @@ To upload a file, sign in and use the **File upload** card on the dashboard, or 
 
 The dashboard's **My files** section shows your confirmed uploads, newest first by date added. The list refreshes when an upload is confirmed. Choose **Load more** to show the next page. To remove a file, select its **Delete** button and confirm the filename. The file leaves the list once the backend accepts deletion. The dashboard reports when storage cleanup is still pending.
 
+**Storage overview** shows your total, used, reserved, and available storage from `GET /api/files/quota`. Upload actions and deletion trigger a refresh. While the dashboard is visible, it also checks every 10 seconds so the worker's completed cleanup can appear without a page reload.
+
 ## File storage configuration
 
 The backend S3 integration uses `AWS_S3_BUCKET=cloudvault-storage-dev-2026` for local development and requires `AWS_REGION` to match that bucket's actual region. Configure AWS credentials through the SDK's default provider chain. The optional environment credential placeholders in `backend/.env.example` can stay blank when using a role or another provider. Use temporary credentials in production and keep real credentials outside version control.

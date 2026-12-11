@@ -13,7 +13,7 @@ The dashboard gives signed-in users a read-only profile, access to the existing 
 
 ### Upload confirmation
 
-The dashboard and the standalone upload page share the file form and upload lifecycle. The optional `FileUpload` prop `onUploadConfirmed(fileId)` runs once per confirmed upload after the backend verifies it, including confirmation after a retry. The dashboard uses it to reload the first page of My files. The same callback can refresh storage when that view is integrated.
+The dashboard and the standalone upload page share the file form and upload lifecycle. The optional `FileUpload` prop `onUploadConfirmed(fileId)` runs once per confirmed upload after the backend verifies it, including confirmation after a retry. The dashboard uses it to reload My files and storage usage. The `onQuotaChanged` callback refreshes quota after receiving upload permission or cancelling the attempt.
 
 ## API contracts
 
@@ -22,7 +22,7 @@ The dashboard and the standalone upload page share the file form and upload life
 | `GET /api/auth/session` | Returns `user.id`, `user.email`, and the stored `user.name` for the dashboard. The login response continues to return the ID and email. | Implemented in DASH-001. |
 | `GET /api/files` | Returns `{ files, nextCursor }` for the signed-in owner. Each file includes `id`, `name`, `mimeType`, `size`, and `createdAt`. Send the returned value as `cursor` for the next page. `nextCursor` is `null` on the last page. | Implemented in DASH-003. |
 | `DELETE /api/files/:id` | `202` means deletion was accepted and cleanup is pending. `204` means cleanup has finished. | Existing. |
-| `GET /api/files/storage` | Return `{ totalBytes, usedBytes, reservedBytes, availableBytes }` for the signed-in owner. | Proposed. |
+| `GET /api/files/quota` | Returns `{ totalBytes, usedBytes, reservedBytes, availableBytes }` for the signed-in owner. | Implemented in DASH-005. |
 
 ### File listing
 
@@ -32,11 +32,11 @@ Filter MongoDB records by the session owner's ID and `uploaded` status. Sort new
 
 Show the filename in a confirmation dialog and focus Cancel first. Disable duplicate submissions while the request is active. Reuse the existing same-origin DELETE endpoint and preserve its HTTP status in the frontend. On `202`, show that cleanup is pending and refresh the list. On `204`, show completion and refresh the list. Keep network or API failures actionable in the dialog. If the result is uncertain, retry with the same file ID. A queued file leaves the uploaded list once the backend records it as `deleting`.
 
-An accepted deletion resets the file list and invalidates the `['storage', userId]` query on the dashboard's TanStack Query client. The storage view can use that client and query key when it is integrated. Until the worker finishes, a storage read can still report the deleted file's bytes as used.
+An accepted deletion resets the file list and invalidates the `['storage', userId]` query on the dashboard's shared TanStack Query client. Until the worker finishes, a storage read can still report the deleted file's bytes as used.
 
 ### Storage summary
 
-Read the persisted `storageLimit`, `usedStorage`, and `reservedStorage` counters in one owner-scoped MongoDB read. Compute available bytes as `max(0, totalBytes - usedBytes - reservedBytes)`. A legacy account with uninitialized quota returns `503` and the dashboard shows a retry state. Use the persisted counters after upload and deletion. The cleanup worker releases charged bytes after verifying cleanup, so a `202` response can leave storage usage unchanged until the worker finishes. Refresh storage on dashboard entry, after relevant actions, and when the user refreshes the summary.
+Read the persisted `storageLimit`, `usedStorage`, and `reservedStorage` counters in one owner-scoped MongoDB read. Compute available bytes as `max(0, totalBytes - usedBytes - reservedBytes)`. A legacy account with uninitialized quota returns `503` and the dashboard shows a retry state. Display used and reserved storage separately. The cleanup worker releases charged bytes after verifying cleanup, so a `202` response can leave storage usage unchanged until the worker finishes. Refresh storage on dashboard entry, after relevant file actions, on window focus, and every 10 seconds while the dashboard is visible so completed worker operations can appear automatically.
 
 ## Verification
 

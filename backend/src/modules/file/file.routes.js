@@ -52,6 +52,7 @@ export function createFileRouter(config, { connection, users, files, attempts },
     next()
   })
   router.get('/', signedIn, controller.listFiles)
+  router.get('/quota', signedIn, controller.getQuota)
   router.post(
     '/upload-url',
     sameOrigin,

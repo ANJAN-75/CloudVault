@@ -102,6 +102,7 @@ beforeEach(() => {
   backend = {
     session: vi.fn(async () => response(200, { user: { id: fileId, email: 'fixture@example.test' } })),
     files: vi.fn(async () => response(200, { files: [], nextCursor: null })),
+    quota: vi.fn(async () => response(200, { totalBytes: 16, usedBytes: 0, reservedBytes: 0, availableBytes: 16 })),
     permission: vi.fn(async () => response(201, { fileId, uploadUrl: s3Url, expiresIn: 299, headers })),
     complete: vi.fn(async () => response(200, { fileId, status: 'uploaded' })),
     cancel: vi.fn(async () => response(202)),
@@ -109,6 +110,7 @@ beforeEach(() => {
   const routes = new Map([
     ['/api/auth/session', backend.session],
     ['/api/files', backend.files],
+    ['/api/files/quota', backend.quota],
     ['/api/files/upload-url', backend.permission],
     [`/api/files/${fileId}/complete`, backend.complete],
     [`/api/files/${fileId}/cancel`, backend.cancel],
@@ -131,6 +133,9 @@ afterEach(() => {
 
 describe('dashboard upload integration', () => {
   it('refreshes the dashboard list after confirmation retry without retransferring', async () => {
+    backend.quota.mockResolvedValueOnce(response(200, { totalBytes: 16, usedBytes: 0, reservedBytes: 0, availableBytes: 16 }))
+      .mockResolvedValueOnce(response(200, { totalBytes: 16, usedBytes: 0, reservedBytes: 8, availableBytes: 8 }))
+      .mockResolvedValueOnce(response(200, { totalBytes: 16, usedBytes: 8, reservedBytes: 0, availableBytes: 8 }))
     backend.files.mockResolvedValueOnce(response(200, { files: [], nextCursor: null }))
       .mockResolvedValueOnce(response(200, { files: [{
         id: fileId, name: 'notes.txt', mimeType: 'text/plain', size: 8, createdAt: '2026-12-11T10:00:00.000Z',
@@ -140,6 +145,8 @@ describe('dashboard upload integration', () => {
       <MemoryRouter initialEntries={['/account']}><AppRoutes /></MemoryRouter>,
     )
     expect(screen.getByRole('heading', { name: 'File upload' })).toBeTruthy()
+    expect(await screen.findByText('Reserved')).toBeTruthy()
+    expect(screen.getByText('Available').nextElementSibling.textContent).toBe('8 bytes')
     expect(backend.session).toHaveBeenCalledOnce()
     act(() => transfer.progress(4))
     expect(progress.getAttribute('aria-valuenow')).toBe('50')
@@ -152,10 +159,26 @@ describe('dashboard upload integration', () => {
 
     expect(await screen.findByText('Upload complete.')).toBeTruthy()
     expect(await screen.findByRole('list', { name: 'Uploaded files' })).toHaveProperty('textContent', expect.stringContaining('notes.txt'))
+    expect(await screen.findByText('50% used')).toBeTruthy()
+    expect(screen.queryByText('Reserved')).toBeNull()
     expect(backend.files).toHaveBeenCalledTimes(2)
     expect(backend.permission).toHaveBeenCalledOnce()
     expect(backend.complete).toHaveBeenCalledTimes(2)
     expect(transfers).toHaveLength(1)
+  })
+
+  it('refreshes quota after upload cancellation and displays bytes still reserved for cleanup', async () => {
+    const reserved = { totalBytes: 16, usedBytes: 0, reservedBytes: 8, availableBytes: 8 }
+    backend.quota.mockResolvedValueOnce(response(200, { ...reserved, reservedBytes: 0, availableBytes: 16 }))
+      .mockResolvedValue(response(200, reserved))
+    const { user } = await startTransfer(<MemoryRouter initialEntries={['/account']}><AppRoutes /></MemoryRouter>)
+    await screen.findByText('Reserved')
+    await user.click(button('Cancel upload'))
+    await screen.findByText(/Upload cancelled/)
+
+    await waitFor(() => expect(backend.quota).toHaveBeenCalledTimes(3))
+    expect(screen.getByText('Reserved').nextElementSibling.textContent).toBe('8 bytes')
+    expect(screen.getByText('Available').nextElementSibling.textContent).toBe('8 bytes')
   })
 
   it('notifies the host once with the confirmed ID after backend verification', async () => {

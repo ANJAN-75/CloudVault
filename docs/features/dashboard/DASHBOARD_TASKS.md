@@ -47,7 +47,7 @@ Approve and implement one task at a time. Review the diff and record verificatio
 | Item | Detail |
 | --- | --- |
 | Dependencies | DASH-001, existing quota fields, and DASH-002 and DASH-004 for refresh after file actions. |
-| Scope | Add `GET /api/files/storage` and display total, used, reserved, and available storage from the persisted counters. |
+| Scope | Add `GET /api/files/quota` and display total, used, reserved, and available storage from the persisted counters. |
 | Acceptance criteria | Each user sees their own current quota. Over-limit accounts show zero available bytes. Uninitialized quota has a retry state. Queued deletion keeps its charge until the worker releases it. |
-| Verification | Run backend tests for owner isolation, zero and over-limit values, and uninitialized quota. Run frontend rendering and refresh checks, lint and build. |
-| Completion status | Proposed, awaiting implementation approval. |
+| Verification | Passed 77 backend tests, 55 frontend tests, lint, and production build. Chrome verified login, reservation, confirmation, file listing after reload, deletion, worker quota release, automatic refresh, and logout at desktop and mobile widths. The browser run used isolated MongoDB and mocked S3. |
+| Completion status | Implemented and verified locally. Awaiting human review. |

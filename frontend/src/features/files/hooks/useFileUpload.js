@@ -31,7 +31,7 @@ function confirmationFailure(error) {
   return { message: 'Could not verify the upload. Retry confirmation for the same file.', canRetry: true }
 }
 
-export function useFileUpload() {
+export function useFileUpload({ onQuotaChanged }) {
   const active = useRef(null)
   const [upload, setUpload] = useState(idle)
   const [queryClient] = useState(() => new QueryClient())
@@ -102,6 +102,7 @@ export function useFileUpload() {
       const { fileId } = permission
       attempt.fileId = fileId
       setUpload({ phase: 'uploading', fileId, percent: 0 })
+      void onQuotaChanged?.()
       await uploadFileToS3(file, permission, {
         signal,
         onProgress: (bytesSent) => {
@@ -137,6 +138,7 @@ export function useFileUpload() {
     if (!fileId) {
       active.current = null
       setUpload({ phase: 'cancelled' })
+      void onQuotaChanged?.()
       return
     }
 
@@ -145,19 +147,18 @@ export function useFileUpload() {
     setUpload({ ...upload, cancelling: true, message: undefined })
     try {
       await cancelUpload(fileId, { signal: attempt.controller.signal })
-      if (active.current !== attempt) return
-      active.current = null
-      setUpload({ phase: 'cancelled' })
     } catch (error) {
       if (active.current !== attempt) return
-      if (error.status === 404) {
-        active.current = null
-        setUpload({ phase: 'cancelled' })
+      if (error.status !== 404) {
+        attempt.operation = null
+        setUpload({ ...upload, phase: 'error', fileId, cancelFailed: true, message: 'Could not schedule upload cleanup. Retry cancellation.' })
         return
       }
-      attempt.operation = null
-      setUpload({ ...upload, phase: 'error', fileId, cancelFailed: true, message: 'Could not schedule upload cleanup. Retry cancellation.' })
     }
+    if (active.current !== attempt) return
+    active.current = null
+    setUpload({ phase: 'cancelled' })
+    void onQuotaChanged?.()
   }
 
   function clearStatus() {

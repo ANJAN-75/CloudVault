@@ -9,11 +9,13 @@ import AppRoutes from '../src/routes/AppRoutes'
 
 const user = { id: 'test-user', name: 'Asha Rao', email: 'asha@example.test' }
 const emptyFiles = { files: [], nextCursor: null }
+const defaultQuota = { totalBytes: 1024 ** 3, usedBytes: 0, reservedBytes: 0, availableBytes: 1024 ** 3 }
 const firstFile = {
   id: '0123456789abcdef01234567', name: 'Project brief.pdf', mimeType: 'application/pdf',
   size: 2048, createdAt: '2026-12-11T10:00:00.000Z',
 }
 let fetchApi
+let fetchQuota
 let replace
 const dialogMethods = {
   showModal() { this.open = true },
@@ -29,9 +31,10 @@ beforeEach(() => {
     if (path === '/api/files') return Response.json(emptyFiles)
     throw new Error(`Unexpected dashboard test request: ${path}`)
   })
+  fetchQuota = vi.fn(async () => Response.json(defaultQuota))
   replace = vi.fn()
   const browser = window
-  vi.stubGlobal('fetch', fetchApi)
+  vi.stubGlobal('fetch', (path, options) => path === '/api/files/quota' ? fetchQuota(options) : fetchApi(path, options))
   vi.stubGlobal('window', new Proxy(browser, {
     get(target, property) {
       if (property === 'location') return { origin: browser.location.origin, replace }
@@ -78,6 +81,7 @@ it('restores the account session and shows the profile and workspace sections', 
   expect(screen.getByRole('button', { name: 'Choose file' })).toBeTruthy()
   expect(screen.getByRole('link', { name: 'Log out' }).getAttribute('href')).toBe('/logout')
   expect(await screen.findByText('No uploaded files yet.')).toBeTruthy()
+  expect(await within(screen.getByRole('region', { name: 'Storage overview' })).findByText('0% used')).toBeTruthy()
   expect(fetchApi).toHaveBeenCalledTimes(2)
   expect(fetchApi).toHaveBeenCalledWith('/api/auth/session', expect.objectContaining({ credentials: 'same-origin' }))
 })
@@ -90,6 +94,29 @@ it('redirects signed-out visitors before rendering the dashboard', async () => {
   expect(screen.queryByRole('region', { name: 'Your profile' })).toBeNull()
   expect(screen.queryByRole('button', { name: 'Choose file' })).toBeNull()
   expect(fetchApi).toHaveBeenCalledTimes(1)
+  expect(fetchQuota).not.toHaveBeenCalled()
+})
+
+it('uses actual storage totals and shows a retryable error before quota loads', async () => {
+  const browser = userEvent.setup()
+  const mebibyte = 1024 ** 2
+  fetchApi.mockResolvedValueOnce(Response.json({ user }))
+  fetchQuota.mockResolvedValueOnce(Response.json({ error: 'Storage accounting is not ready.' }, { status: 503 }))
+    .mockResolvedValueOnce(Response.json({
+      totalBytes: 2 * 1024 ** 3, usedBytes: 512 * mebibyte, reservedBytes: 256 * mebibyte, availableBytes: 1280 * mebibyte,
+    }))
+  openAccount()
+
+  const overview = await screen.findByRole('region', { name: 'Storage overview' })
+  expect(await within(overview).findByText('Storage accounting is not ready.')).toBeTruthy()
+  expect(within(overview).queryByRole('progressbar')).toBeNull()
+  await browser.click(within(overview).getByRole('button', { name: 'Retry storage usage' }))
+
+  expect(await within(overview).findByText('25% used')).toBeTruthy()
+  expect(within(overview).getByRole('progressbar', { name: 'Storage used' }).getAttribute('aria-valuenow')).toBe('25')
+  for (const [label, value] of [['Total', '2 GiB'], ['Used', '512 MiB'], ['Reserved', '256 MiB'], ['Available', '1.3 GiB']]) {
+    expect(within(overview).getByText(label).nextElementSibling.textContent).toBe(value)
+  }
 })
 
 it('loads file metadata and appends the next page using the cursor', async () => {
@@ -180,6 +207,7 @@ it.each([
   expect(screen.queryByText(firstFile.name)).toBeNull()
   expect(fetchApi).toHaveBeenLastCalledWith('/api/files', expect.objectContaining({ method: 'GET' }))
   expect(invalidate).toHaveBeenCalledExactlyOnceWith({ queryKey: ['storage', user.id], exact: true })
+  expect(fetchQuota).toHaveBeenCalledTimes(2)
 })
 
 it('keeps failed deletions in the list and retries the same file from the dialog', async () => {

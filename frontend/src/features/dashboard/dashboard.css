@@ -112,6 +112,43 @@
   font-size: 0.875rem;
 }
 
+.storage-ring {
+  display: grid;
+  width: min(100%, 8.25rem);
+  aspect-ratio: 1;
+  padding: 0.48rem;
+  border-radius: 50%;
+  background: conic-gradient(
+    var(--vault-progress-fill) 0 var(--storage-used),
+    var(--vault-muted) var(--storage-used) var(--storage-occupied),
+    var(--vault-progress-track) var(--storage-occupied) 100%
+  );
+}
+
+.storage-ring-center {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  min-width: 0;
+  padding-inline: 0.6rem;
+  border-radius: 50%;
+  background: var(--vault-panel);
+  line-height: 1.3;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.storage-swatch {
+  width: 0.5rem;
+  height: 0.5rem;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--vault-progress-track);
+}
+
+.storage-swatch[data-storage-segment='used'] { background: var(--vault-progress-fill); }
+.storage-swatch[data-storage-segment='reserved'] { background: var(--vault-muted); }
+
 .dashboard-session {
   display: grid;
   justify-items: start;
@@ -122,6 +159,6 @@
 @media (min-width: 48rem) {
   .dashboard-sections {
     grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-    align-items: start;
+    align-items: stretch;
   }
 }

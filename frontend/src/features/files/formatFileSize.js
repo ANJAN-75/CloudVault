@@ -1,7 +1,11 @@
-const MiB = 1024 ** 2
+const KiB = 1024
+const MiB = KiB ** 2
+const GiB = KiB ** 3
+const sizeFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 })
 
 export function formatFileSize(bytes) {
-  if (bytes < 1024) return `${bytes} ${bytes === 1 ? 'byte' : 'bytes'}`
-  const value = bytes < MiB ? bytes / 1024 : bytes / MiB
-  return `${new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(value)} ${bytes < MiB ? 'KiB' : 'MiB'}`
+  if (bytes < KiB) return `${bytes} ${bytes === 1 ? 'byte' : 'bytes'}`
+  if (bytes < MiB) return `${sizeFormat.format(bytes / KiB)} KiB`
+  if (bytes < GiB) return `${sizeFormat.format(bytes / MiB)} MiB`
+  return `${sizeFormat.format(bytes / GiB)} GiB`
 }

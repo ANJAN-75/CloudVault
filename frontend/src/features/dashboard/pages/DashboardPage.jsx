@@ -1,5 +1,6 @@
 import { FolderClosed, HardDrive, LogOut, UploadCloud } from 'lucide-react'
-import { createElement } from 'react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { createElement, useState } from 'react'
 import { Link } from 'react-router'
 import SessionGate from '../../../auth/components/SessionGate'
 import Wordmark from '../../../components/Wordmark'
@@ -9,10 +10,14 @@ import { StatusMessage } from '../../../components/ui/status-message'
 import FileList from '../../files/components/FileList'
 import FileUpload from '../../files/components/FileUpload'
 import { useFileList } from '../../files/hooks/useFileList.js'
+import StorageOverview from '../components/StorageOverview.jsx'
 import UserProfile from '../components/UserProfile'
+import { useStorageQuota } from '../hooks/useStorageQuota.js'
 import '../dashboard.css'
 
 export default function DashboardPage() {
+  const [queryClient] = useState(() => new QueryClient())
+
   return (
     <div className="dashboard">
       <SessionGate renderError={(message, retry) => (
@@ -22,16 +27,25 @@ export default function DashboardPage() {
           <Button variant="outline" onClick={retry}>Retry session check</Button>
         </main>
       )}>
-        {(user) => <DashboardContent user={user} />}
+        {(user) => (
+          <QueryClientProvider client={queryClient}>
+            <DashboardContent user={user} />
+          </QueryClientProvider>
+        )}
       </SessionGate>
     </div>
   )
 }
 
 function DashboardContent({ user }) {
-  const { query, refreshFiles, refreshAfterDeletion } = useFileList(user.id)
+  const { query, refreshFiles } = useFileList(user.id)
+  const { query: quotaQuery, refreshQuota } = useStorageQuota(user.id)
   const name = user.name?.trim()
   const firstName = name?.split(/\s+/u)[0]
+
+  function refreshFileData() {
+    return Promise.all([refreshFiles(), refreshQuota()])
+  }
 
   return (
     <>
@@ -53,14 +67,14 @@ function DashboardContent({ user }) {
         <div className="dashboard-sections">
           <DashboardCard title="File upload" icon={UploadCloud}>
             <div className="w-full min-w-0">
-              <FileUpload onUploadConfirmed={refreshFiles} />
+              <FileUpload onUploadConfirmed={refreshFileData} onQuotaChanged={refreshQuota} />
             </div>
           </DashboardCard>
           <DashboardCard title="Storage overview" icon={HardDrive}>
-            <p>Storage usage is coming soon.</p>
+            <StorageOverview query={quotaQuery} />
           </DashboardCard>
           <DashboardCard title="My files" icon={FolderClosed} className="col-span-full">
-            <FileList query={query} onDeleted={refreshAfterDeletion} />
+            <FileList query={query} onDeleted={refreshFileData} />
           </DashboardCard>
         </div>
       </main>

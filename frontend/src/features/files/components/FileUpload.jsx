@@ -11,7 +11,7 @@ import FileDropzone from './FileDropzone'
 import UploadProgress from './UploadProgress'
 import '../upload.css'
 
-export default function FileUpload({ onUploadConfirmed }) {
+export default function FileUpload({ onUploadConfirmed, onQuotaChanged }) {
   const hintId = useId()
   const errorId = useId()
   const { control, handleSubmit, reset, setValue, formState: { errors, isValid } } = useForm({
@@ -22,7 +22,7 @@ export default function FileUpload({ onUploadConfirmed }) {
   const files = useWatch({ name: 'files', control })
   const file = isValid ? files[0] : undefined
   const error = errors.files?.message || errors.files?.[0]?.message
-  const { upload, locked, startUpload, retryConfirmation, cancel, clearStatus } = useFileUpload()
+  const { upload, locked, startUpload, retryConfirmation, cancel, clearStatus } = useFileUpload({ onQuotaChanged })
   const { confirmedFileId } = upload
   const lastConfirmedFileId = useRef(null)
 

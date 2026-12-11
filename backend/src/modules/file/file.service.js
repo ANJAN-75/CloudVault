@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { HttpError } from '../../utils/http-error.js'
-import { adjustStorage, logStorageFailure, quotaTransaction, reserveStorage } from './file.quota.js'
+import { adjustStorage, logStorageFailure, quotaTransaction, readStorageQuota, reserveStorage } from './file.quota.js'
 
 const confirmationWindowMs = 24 * 60 * 60 * 1000
 const filePageSize = 20
@@ -17,6 +17,10 @@ function confirmationResult(file) {
 }
 
 export function createFileService({ connection, users, files, s3 }) {
+  function getQuota(userId) {
+    return readStorageQuota(users, userId)
+  }
+
   async function listFiles(userId, cursor) {
     const filter = { userId, status: 'uploaded' }
     if (cursor) {
@@ -213,5 +217,5 @@ export function createFileService({ connection, users, files, s3 }) {
     throw new HttpError(409, cancellation ? 'This upload cannot be cancelled.' : 'This file cannot be deleted.')
   }
 
-  return { listFiles, requestUpload, completeUpload, requestCleanup }
+  return { getQuota, listFiles, requestUpload, completeUpload, requestCleanup }
 }

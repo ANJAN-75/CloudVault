@@ -29,6 +29,13 @@ const fileListSchema = z.object({
   nextCursor: z.string().min(1).nullable(),
 })
 
+const storageQuotaSchema = z.object({
+  totalBytes: z.int().nonnegative(),
+  usedBytes: z.int().nonnegative(),
+  reservedBytes: z.int().nonnegative(),
+  availableBytes: z.int().nonnegative(),
+})
+
 async function fileRequest(path, { method = 'POST', body, signal, schema, returnStatus }) {
   let data
   try {
@@ -54,6 +61,10 @@ async function fileRequest(path, { method = 'POST', body, signal, schema, return
 export function listFiles({ cursor, signal } = {}) {
   const path = cursor ? `/api/files?${new URLSearchParams({ cursor })}` : '/api/files'
   return fileRequest(path, { method: 'GET', signal, schema: fileListSchema })
+}
+
+export function getStorageQuota({ signal } = {}) {
+  return fileRequest('/api/files/quota', { method: 'GET', signal, schema: storageQuotaSchema })
 }
 
 export function requestUploadUrl({ fileName, mimeType, size }, { signal } = {}) {
