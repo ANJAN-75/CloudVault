@@ -200,6 +200,19 @@
   color: var(--vault-blue);
 }
 
+.vault-sticky-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  border-bottom: 1px solid var(--vault-line);
+  transition: background-color var(--vault-transition), backdrop-filter var(--vault-transition);
+}
+
+.vault-sticky-header[data-scrolled='true'] {
+  background: var(--vault-header-surface);
+  backdrop-filter: blur(12px);
+}
+
 .vault-grid {
   position: relative;
   isolation: isolate;

@@ -9,8 +9,6 @@
 }
 .vault-landing svg { flex-shrink: 0; }
 
-.vault-navbar { position: sticky; top: 0; z-index: 20; border-bottom: 1px solid var(--vault-line); transition: background-color var(--vault-transition), backdrop-filter var(--vault-transition); }
-.vault-navbar[data-scrolled='true'] { background: var(--vault-header-surface); backdrop-filter: blur(12px); }
 .vault-navbar-inner { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; width: min(100%, var(--vault-content-width)); margin-inline: auto; padding: 0.95rem var(--vault-gutter); gap: 1rem; }
 .vault-nav-links,
 .vault-nav-actions,

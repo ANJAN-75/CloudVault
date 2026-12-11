@@ -14,10 +14,6 @@
   padding-inline: var(--vault-gutter);
 }
 
-.dashboard-header {
-  border-bottom: 1px solid var(--vault-line);
-}
-
 .dashboard-header-inner {
   display: flex;
   flex-wrap: wrap;

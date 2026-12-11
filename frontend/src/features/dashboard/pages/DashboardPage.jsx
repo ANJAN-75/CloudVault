@@ -8,6 +8,7 @@ import ThemeToggle from '../../../components/theme/ThemeToggle.jsx'
 import { Button } from '../../../components/ui/button'
 import { Card } from '../../../components/ui/card'
 import { StatusMessage } from '../../../components/ui/status-message'
+import { useHasScrolled } from '../../../hooks/useHasScrolled.js'
 import FileList from '../../files/components/FileList'
 import FileUpload from '../../files/components/FileUpload'
 import { useFileList } from '../../files/hooks/useFileList.js'
@@ -39,6 +40,7 @@ export default function DashboardPage() {
 }
 
 function DashboardContent({ user }) {
+  const scrolled = useHasScrolled()
   const { query, refreshFiles } = useFileList(user.id)
   const { query: quotaQuery, refreshQuota } = useStorageQuota(user.id)
   const name = user.name?.trim()
@@ -50,7 +52,7 @@ function DashboardContent({ user }) {
 
   return (
     <>
-      <header className="dashboard-header">
+      <header className="vault-sticky-header" data-scrolled={scrolled}>
         <div className="dashboard-container dashboard-header-inner">
           <Wordmark />
           <div className="flex items-center gap-2">

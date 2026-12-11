@@ -1,19 +1,13 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import ThemeToggle from '../../../components/theme/ThemeToggle.jsx'
+import { useHasScrolled } from '../../../hooks/useHasScrolled.js'
 import { MenuToggle } from './menu-toggle'
 
 export function Navbar({ logo, groups, actions }) {
-  const [scrolled, setScrolled] = useState(false)
+  const scrolled = useHasScrolled()
   const [mobileOpen, setMobileOpen] = useState(false)
   const mobileMenuId = useId()
   const trigger = useRef(null)
-
-  useEffect(() => {
-    const update = () => setScrolled(window.scrollY > 0)
-    update()
-    window.addEventListener('scroll', update, { passive: true })
-    return () => window.removeEventListener('scroll', update)
-  }, [])
 
   function closeWithEscape(event) {
     if (event.key === 'Escape' && mobileOpen) {
@@ -23,7 +17,7 @@ export function Navbar({ logo, groups, actions }) {
   }
 
   return (
-    <header className="vault-navbar" data-scrolled={scrolled || mobileOpen} onKeyDown={closeWithEscape}>
+    <header className="vault-navbar vault-sticky-header" data-scrolled={scrolled || mobileOpen} onKeyDown={closeWithEscape}>
       <nav aria-label="Main" className="vault-navbar-inner">
         {logo}
         <div className="vault-nav-links">
